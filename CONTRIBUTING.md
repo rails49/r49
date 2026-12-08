@@ -85,9 +85,10 @@ that *every* car in an image has been labeled, so nothing pretends to. Tick it
 when it is true. An image marked complete with zero cars is perfectly valid —
 that is the all-background sample asked for above.
 
-**Assisted labeling is welcome, but check every proposal.** A label you accepted
-or adjusted is recorded as `corrected` and is fine here. An untouched `proposed`
-label — raw model output — **fails CI**, because model output re-entering
+**Assisted labeling is welcome, but check every proposal.** A proposal you
+leave as it is stays `proposed`; one you edit becomes `corrected`. Marking an
+image labeled complete says you checked every label in it. A `proposed` label in
+an image not marked complete **fails CI**, because model output re-entering
 training as ground truth is the one loop this corpus exists to prevent.
 
 ## Submitting
