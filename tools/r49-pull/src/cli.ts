@@ -17,7 +17,6 @@ run(process.argv.slice(2), {
     process.exitCode = code;
   },
   err => {
-    // Exit 2, never 1: this is the tool failing, not the merge refusing an image.
     process.stderr.write(`r49-pull failed: ${err?.stack ?? err}\n`);
     process.exitCode = 2;
   },
