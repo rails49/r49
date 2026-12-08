@@ -383,19 +383,19 @@ function compareWithBase(
   }
 
   const labels = (img: Image) => JSON.stringify(img.labels);
+  const layout = ({ calibration, sensors, tracks, scale }: ManifestData['layout']) =>
+    JSON.stringify([calibration, sensors, tracks, scale]);
   const change: Change = {
     kind: 'update',
     from: earlier.path,
-    added: [...after.keys()].filter(filename => !accounted.has(filename)).length,
+    added: [...after.keys()].filter(filename => !accounted.has(filename)),
     removed: removed.length,
     renamed: renamed.length,
     replaced: replaced.length,
-    relabeled: kept.filter(([a, b]) => labels(a) !== labels(b)).length,
+    relabeled: kept.filter(([a, b]) => labels(a) !== labels(b)).map(([, b]) => b.filename),
     completed: kept.filter(([a, b]) => !a.labeled_complete && b.labeled_complete).length,
     uncompleted: kept.filter(([a, b]) => a.labeled_complete && !b.labeled_complete).length,
-    calibration:
-      JSON.stringify(earlier.manifest.layout.calibration) !==
-      JSON.stringify(submitted.manifest.layout.calibration),
+    layout: layout(earlier.manifest.layout) !== layout(submitted.manifest.layout),
   };
   return { change, warnings };
 }

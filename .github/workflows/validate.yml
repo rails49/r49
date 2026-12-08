@@ -168,14 +168,14 @@ jobs:
                 if . == null then "—"
                 elif .kind == "new" then "new"
                 else . as $c | [
-                  (if $c.added > 0 then "\($c.added) added" else empty end),
+                  (if ($c.added | length) > 0 then "\($c.added | length) added" else empty end),
                   (if $c.removed > 0 then "\($c.removed) removed" else empty end),
                   (if $c.renamed > 0 then "\($c.renamed) renamed" else empty end),
                   (if $c.replaced > 0 then "\($c.replaced) replaced" else empty end),
-                  (if $c.relabeled > 0 then "\($c.relabeled) relabeled" else empty end),
+                  (if ($c.relabeled | length) > 0 then "\($c.relabeled | length) relabeled" else empty end),
                   (if $c.completed > 0 then "\($c.completed) newly complete" else empty end),
                   (if $c.uncompleted > 0 then "\($c.uncompleted) no longer complete" else empty end),
-                  (if $c.calibration then "calibration changed" else empty end)
+                  (if $c.layout then "layout changed" else empty end)
                 ] | "update of `\($c.from)`" + (if length == 0 then "" else ": " + join(", ") end)
                 end;
               def round1: if . == null then "—" else ((. * 10 | round) / 10 | tostring) end;
@@ -186,6 +186,23 @@ jobs:
               + " | \(.errors | length) | \(.warnings | length) |"
             ' "$RUNNER_TEMP/report.json"
             echo
+
+            # What review samples from: for each update, the images it adds and
+            # relabels, and whether its layout changed (CONTRIBUTING.md § What
+            # review consists of).
+            updates=$(jq -r '
+              def names: if length == 0 then "none" else map("`\(.)`") | join(", ") end;
+              .archives[] | select(.change.kind? == "update") |
+                "- `\(.path)` — added: \(.change.added | names); relabeled: \(.change.relabeled | names); "
+                + "layout \(if .change.layout then "changed" else "unchanged" end)"
+            ' "$RUNNER_TEMP/report.json")
+
+            if [ -n "$updates" ]; then
+              echo "### Updates"
+              echo
+              echo "$updates"
+              echo
+            fi
 
             findings=$(jq -r '
               .archives[] | .path as $p |

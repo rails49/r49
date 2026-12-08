@@ -27,6 +27,7 @@ const CALIBRATED = [
 interface Build {
   id?: string;
   calibration?: typeof CALIBRATED | [];
+  sensors?: { id: string; x: number; y: number }[];
   labels?: Record<string, unknown>[];
   complete?: boolean;
   images?: number;
@@ -58,7 +59,7 @@ async function build(path: string, opts: Build = {}): Promise<ArchiveInput> {
     layout: {
       scale: 'HO',
       calibration: { points: opts.calibration ?? CALIBRATED },
-      sensors: [],
+      sensors: opts.sensors ?? [],
     },
     camera: { resolution: { width: 1920, height: 1080 } },
     images,
@@ -335,18 +336,18 @@ describe('validate', () => {
       expect(result.change).toEqual({
         kind: 'update',
         from: 'archives/alice/old-name.r49',
-        added: 0,
+        added: [],
         removed: 0,
         renamed: 0,
         replaced: 0,
-        relabeled: 0,
+        relabeled: [],
         completed: 0,
         uncompleted: 0,
-        calibration: false,
+        layout: false,
       });
     });
 
-    it('counts what an update changed, and warns where a reference by filename breaks', async () => {
+    it('names what an update added and relabeled, and warns where a reference by filename breaks', async () => {
       const [a, b, c, d] = [aPhoto(), aPhoto(), aPhoto(), aPhoto()];
       const earlier = await contents('archives/alice/west-yard.r49', {
         photos: [a, b, c, d],
@@ -373,20 +374,36 @@ describe('validate', () => {
       expect(result.change).toEqual({
         kind: 'update',
         from: 'archives/alice/west-yard.r49',
-        added: 1,
+        added: ['f.jpg'],
         removed: 1,
         renamed: 1,
         replaced: 1,
-        relabeled: 1,
+        relabeled: ['a.jpg'],
         completed: 2,
         uncompleted: 0,
-        calibration: true,
+        layout: true,
       });
       expect(codes(result.warnings)).toEqual(['images/removed', 'images/renamed', 'images/replaced']);
       expect(result.warnings[0].message).toContain('d.jpg');
       expect(result.warnings[1].message).toContain('b.jpg → e.jpg');
       expect(result.warnings[2].message).toContain('c.jpg');
       expect(result.errors).toEqual([]);
+    });
+
+    it('calls an added sensor a layout change', async () => {
+      const shot = aPhoto();
+      const report = await validate(
+        [
+          await build('archives/alice/west-yard.r49', {
+            photos: [shot],
+            sensors: [{ id: 's1', x: 10, y: 20 }],
+          }),
+        ],
+        { author: 'alice', base: [await contents('archives/alice/west-yard.r49', { photos: [shot] })] }
+      );
+
+      const change = report.archives[0].change;
+      expect(change?.kind === 'update' && change.layout).toBe(true);
     });
 
     it('warns when a path now holds a different archive', async () => {

@@ -109,6 +109,11 @@ completeness for every archive in your PR — and then opens **three images** in
 the editor, including one you marked complete, chosen using that table. They
 look at whether the boxes land on cars.
 
+For an update, CI also names the images it adds, the images whose labels it
+changes, and whether the layout (calibration, sensors, tracks, scale) changed.
+The maintainer samples the three images from those added or relabeled, and
+opens the layout whenever it changed.
+
 **That is a sample, not an audit.** Most of your images will not be opened by
 anyone before they are merged. Saying so plainly is deliberate: responsibility
 for the images nobody looked at stays with you, and a review whose scope is
