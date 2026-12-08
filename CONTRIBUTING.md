@@ -102,6 +102,45 @@ To change an archive that is already merged, edit it, save it, and replace the
 file. Keep its id and its image filenames: other projects refer to an image by
 archive id and filename, and CI warns when an update removes or renames one.
 
+### From a box
+
+If you run the occupancy service on a box, `r49-pull` sends its archive. Run it
+in your clone of this repository, signed in to GitHub with `gh`, and give it the
+base URL of the archive on the box:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter "@rails49/r49-pull..." build
+node tools/r49-pull/dist/cli.js [--slug <slug>] <box-archive-url>
+```
+
+It reads the archive over the network and keeps only the images you marked
+labeled complete, car-free ones included. An image you are still labeling stays
+on the box. It looks under `archives/<your-github-handle>/` for the archive with
+the same id and merges into it. On a first submission it creates
+`archives/<your-github-handle>/<slug>.r49/`, with the slug you give or, by
+default, a slug of the railroad's name. It prints the images it added, the
+images whose labels changed, the images unchanged, and whether the layout
+changed.
+
+It does not commit. Look at `git status`, commit, and open a pull request.
+`git push` uploads only the image files the corpus does not hold yet.
+
+Exit 1 means the merge refused an image and wrote nothing: an image on the box
+has the filename of an image in the corpus archive but other bytes. Exit 2 means
+the tool failed.
+
+### What an update does
+
+An update is a submission with the id of an archive already in the corpus. It
+adds images and changes the labels of images already there. It never removes
+an image: an image the update leaves out stays, with its labels. So once your
+images are merged, you can delete them on the box to make room. To start over
+after the camera moved, start a new archive, with a new id, on the box.
+
+To remove an image from the corpus, open a pull request that deletes its file
+and its entry in the manifest.
+
 ### What review consists of
 
 The maintainer reads CI's table — resolution, calibration residual and
