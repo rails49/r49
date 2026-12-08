@@ -444,7 +444,7 @@ corpus; its path may differ. These warnings compare it with that archive:
 
 | Rule id | Warns when |
 | :--- | :--- |
-| `archive/id-changed` | The file replaces one at the same path that has a different `id`. |
+| `archive/id-changed` | The archive replaces one at the same path that has a different `id`. |
 | `images/removed` | An image the archive held is gone. |
 | `images/renamed` | An image the archive held is stored under a new filename. |
 | `images/replaced` | An image's filename holds different bytes. |

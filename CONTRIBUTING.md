@@ -113,8 +113,8 @@ archives/<your-github-handle>/<slug>.r49/
 
 3. Open a pull request and confirm the three statements in the template.
 
-To change an archive that is already merged, edit it, save it, and unpack it
-over its folder. Keep its id and its image filenames: other projects refer to
+To change an archive that is already merged, edit it and save it. Delete the
+contents of its folder, then unpack the new save into it. Keep its id and its image filenames: other projects refer to
 an image by archive id and filename, and CI warns when an update removes or
 renames one.
 
