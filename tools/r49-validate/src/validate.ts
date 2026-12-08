@@ -11,7 +11,7 @@ import {
   type Image,
   type ManifestData,
 } from '@rails49/r49';
-import { checkPath, checkZip, insideFolderArchive, scopeOf } from './corpus.ts';
+import { checkPath, insideFolderArchive, refuseZipInCorpus, scopeOf } from './corpus.ts';
 import { obliquityOf, pointsOffReferencePlane } from './geometry.ts';
 import { RECOMMENDED_DPT } from './guidance.ts';
 import { isOk, type ArchiveReport, type Change, type Finding, type Report } from './report.ts';
@@ -462,7 +462,7 @@ export async function validate(
     const f = facts(archive);
     const errors: Finding[] = [
       ...checkPath(input.path, author),
-      ...('bytes' in input ? checkZip(input.path) : []),
+      ...('bytes' in input ? refuseZipInCorpus(input.path) : []),
       ...checkImages(archive),
       ...checkLabels(archive),
     ];
