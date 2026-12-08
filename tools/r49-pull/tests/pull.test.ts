@@ -156,6 +156,19 @@ describe('r49-pull', () => {
     );
   });
 
+  it('leaves a manifest alone that holds the same content in other formatting', async () => {
+    const root = await corpus();
+    const data = manifest([image('a.jpg', true, [car()])], { calibration: { points: [] }, sensors: [] });
+    await folderArchive(root, 'archives/alice/yard.r49', data, { 'a.jpg': bytes(1) });
+    const path = join(root, 'archives/alice/yard.r49/manifest.json');
+    const before = await readFile(path);
+    const url = await boxArchive(data, { 'a.jpg': bytes(1) });
+
+    expect((await pull(root, url)).code).toBe(0);
+
+    expect(await readFile(path)).toEqual(before);
+  });
+
   it('exits 1 and writes nothing when the merge refuses an image', async () => {
     const root = await corpus();
     await folderArchive(root, 'archives/alice/yard.r49', manifest([image('a.jpg')]), { 'a.jpg': bytes(1) });
