@@ -41,7 +41,7 @@ interface Build {
   missingImage?: boolean;
 }
 
-async function build(path: string, opts: Build = {}): Promise<{ path: string; bytes: Uint8Array }> {
+async function zipped(path: string, opts: Build = {}): Promise<{ path: string; bytes: Uint8Array }> {
   const archive = new R49Archive();
   const count = opts.photos?.length ?? opts.images ?? 1;
   const photos = opts.photos ?? Array.from({ length: count }, aPhoto);
@@ -85,7 +85,7 @@ async function build(path: string, opts: Build = {}): Promise<{ path: string; by
 
 /** A built archive stored as a folder: the zip's files, by path from its root. */
 async function folder(path: string, opts: Build = {}): Promise<ArchiveInput> {
-  const zip = await JSZip.loadAsync((await build(path, opts)).bytes);
+  const zip = await JSZip.loadAsync((await zipped(path, opts)).bytes);
   const files = new Map<string, Uint8Array>();
   for (const file of Object.values(zip.files)) {
     if (!file.dir) files.set(file.name, await file.async('uint8array'));
@@ -114,7 +114,7 @@ async function idlessArchive(): Promise<Uint8Array> {
 
 /** A built archive as the corpus beside, or before, a submission holds it. */
 async function contents(path: string, opts: Build = {}): Promise<Contents> {
-  return (await readContents(await build(path, opts)))!;
+  return (await readContents(await folder(path, opts)))!;
 }
 
 const car = (over: Record<string, unknown> = {}) => ({
@@ -137,13 +137,20 @@ const codes = (findings: readonly { code: string }[]) => findings.map(f => f.cod
 describe('validate', () => {
   describe('the blocking bar under archives/', () => {
     it('passes a well-formed submission with no findings at all', async () => {
-      const result = await reportFor(await build('archives/alice/west-yard.r49', {
+      const result = await reportFor(await folder('archives/alice/west-yard.r49', {
         labels: [car()],
       }));
 
       expect(result.errors).toEqual([]);
       expect(result.warnings).toEqual([]);
       expect(result.scope).toBe('archives');
+    });
+
+    it('refuses a zip under archives/: the corpus stores an archive as a folder', async () => {
+      const result = await reportFor(await zipped('archives/alice/west-yard.r49', { labels: [car()] }));
+
+      expect(codes(result.errors)).toEqual(['path/shape']);
+      expect(result.errors[0].message).toContain('archives/alice/west-yard.r49/');
     });
 
     it('reports bytes that are not a zip under the format rule they break', async () => {
@@ -170,21 +177,21 @@ describe('validate', () => {
 
     it('blocks a manifest naming an image the archive does not carry', async () => {
       const result = await reportFor(
-        await build('archives/alice/west-yard.r49', { missingImage: true })
+        await folder('archives/alice/west-yard.r49', { missingImage: true })
       );
       expect(codes(result.errors)).toEqual(['images/missing']);
     });
 
     it('blocks an image nobody references', async () => {
       const result = await reportFor(
-        await build('archives/alice/west-yard.r49', { extraEntry: 'stray.jpg' })
+        await folder('archives/alice/west-yard.r49', { extraEntry: 'stray.jpg' })
       );
       expect(codes(result.errors)).toEqual(['images/orphan']);
     });
 
     it('still reports everything else about an archive with a stray image', async () => {
       const result = await reportFor(
-        await build('archives/alice/west-yard.r49', {
+        await folder('archives/alice/west-yard.r49', {
           labels: [car({ class: 'stockyard' })],
           extraEntry: 'stray.jpg',
         })
@@ -197,7 +204,7 @@ describe('validate', () => {
 
     it('blocks an untouched proposal, and accepts a corrected one', async () => {
       const proposed = await reportFor(
-        await build('archives/alice/west-yard.r49', {
+        await folder('archives/alice/west-yard.r49', {
           labels: [car({ provenance: 'proposed', proposed_by: 'v1.0.0' })],
         })
       );
@@ -207,7 +214,7 @@ describe('validate', () => {
       expect(message).not.toMatch(/editor|\bapp\b/i);
 
       const corrected = await reportFor(
-        await build('archives/alice/west-yard.r49', {
+        await folder('archives/alice/west-yard.r49', {
           labels: [car({ provenance: 'corrected', proposed_by: 'v1.0.0' })],
         })
       );
@@ -218,12 +225,12 @@ describe('validate', () => {
 
     it('blocks a class outside the vocabulary, segment by segment', async () => {
       const unknown = await reportFor(
-        await build('archives/alice/west-yard.r49', { labels: [car({ class: 'stockyard' })] })
+        await folder('archives/alice/west-yard.r49', { labels: [car({ class: 'stockyard' })] })
       );
       expect(codes(unknown.errors)).toContain('labels/class');
 
       const nested = await reportFor(
-        await build('archives/alice/west-yard.r49', {
+        await folder('archives/alice/west-yard.r49', {
           labels: [car({ class: 'stock.loco.steam' })],
         })
       );
@@ -243,8 +250,8 @@ describe('validate', () => {
     it('blocks two archives in one directory sharing an id', async () => {
       const report = await validate(
         [
-          await build('archives/alice/west-yard.r49', { id: 'sameIdHere' }),
-          await build('archives/alice/east-yard.r49', { id: 'sameIdHere' }),
+          await folder('archives/alice/west-yard.r49', { id: 'sameIdHere' }),
+          await folder('archives/alice/east-yard.r49', { id: 'sameIdHere' }),
         ],
         { author: 'alice' }
       );
@@ -257,8 +264,8 @@ describe('validate', () => {
     it('blocks the same id in two different directories', async () => {
       const report = await validate(
         [
-          await build('archives/alice/west-yard.r49', { id: 'sameIdHere' }),
-          await build('archives/bob/west-yard.r49', { id: 'sameIdHere' }),
+          await folder('archives/alice/west-yard.r49', { id: 'sameIdHere' }),
+          await folder('archives/bob/west-yard.r49', { id: 'sameIdHere' }),
         ],
         { author: null }
       );
@@ -269,7 +276,7 @@ describe('validate', () => {
 
     it('blocks an id another archive in the corpus already has', async () => {
       const report = await validate(
-        [await build('archives/alice/west-yard.r49', { id: 'sameIdHere' })],
+        [await folder('archives/alice/west-yard.r49', { id: 'sameIdHere' })],
         { author: 'alice', corpus: [await contents('archives/bob/east-yard.r49', { id: 'sameIdHere' })] }
       );
 
@@ -281,7 +288,7 @@ describe('validate', () => {
     it('blocks an image another archive in the corpus has', async () => {
       const photo = aPhoto();
       const report = await validate(
-        [await build('archives/alice/west-yard.r49', { photos: [photo, aPhoto()] })],
+        [await folder('archives/alice/west-yard.r49', { photos: [photo, aPhoto()] })],
         {
           author: 'alice',
           corpus: [await contents('archives/bob/east-yard.r49', { id: 'bobsArchive', photos: [photo] })],
@@ -297,7 +304,7 @@ describe('validate', () => {
     it('blocks one photograph stored twice in one archive', async () => {
       const photo = aPhoto();
       const result = await reportFor(
-        await build('archives/alice/west-yard.r49', { photos: [photo, photo] })
+        await folder('archives/alice/west-yard.r49', { photos: [photo, photo] })
       );
 
       expect(codes(result.errors)).toEqual(['images/duplicate', 'images/duplicate']);
@@ -307,8 +314,8 @@ describe('validate', () => {
       const photo = aPhoto();
       const report = await validate(
         [
-          await build('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [photo] }),
-          await build('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
+          await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [photo] }),
+          await folder('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
         ],
         { author: 'alice' }
       );
@@ -320,12 +327,12 @@ describe('validate', () => {
 
   describe('updates', () => {
     it('reports no change without the corpus before the submission', async () => {
-      const result = await reportFor(await build('archives/alice/west-yard.r49'));
+      const result = await reportFor(await folder('archives/alice/west-yard.r49'));
       expect(result.change).toBeNull();
     });
 
     it('calls a submission whose id is not in the base new', async () => {
-      const report = await validate([await build('archives/alice/west-yard.r49')], {
+      const report = await validate([await folder('archives/alice/west-yard.r49')], {
         author: 'alice',
         base: [await contents('archives/bob/east-yard.r49', { id: 'bobsArchive' })],
       });
@@ -337,7 +344,7 @@ describe('validate', () => {
     it('recognises a moved archive as an update, and does not compare it with itself', async () => {
       const shots = [aPhoto(), aPhoto()];
       const report = await validate(
-        [await build('archives/alice/new-name.r49', { photos: shots })],
+        [await folder('archives/alice/new-name.r49', { photos: shots })],
         // The merge removes the old path, so the corpus beside the submission
         // is empty and only the base holds the earlier version.
         { author: 'alice', base: [await contents('archives/alice/old-name.r49', { photos: shots })] }
@@ -369,7 +376,7 @@ describe('validate', () => {
       });
       const report = await validate(
         [
-          await build('archives/alice/west-yard.r49', {
+          await folder('archives/alice/west-yard.r49', {
             // a kept and relabeled, b renamed to e, c a new photograph, d gone, f new.
             // a and e are newly complete, which relabels e too.
             photos: [a, b, aPhoto(), aPhoto()],
@@ -408,7 +415,7 @@ describe('validate', () => {
       const shot = aPhoto();
       const report = await validate(
         [
-          await build('archives/alice/west-yard.r49', {
+          await folder('archives/alice/west-yard.r49', {
             photos: [shot],
             sensors: [{ id: 's1', x: 10, y: 20 }],
           }),
@@ -423,7 +430,7 @@ describe('validate', () => {
     it('counts what r49-pull counts: a new labeled-complete mark relabels, an empty track list is no layout change', async () => {
       const shot = aPhoto();
       const report = await validate(
-        [await build('archives/alice/west-yard.r49', { photos: [shot], complete: true, tracks: [] })],
+        [await folder('archives/alice/west-yard.r49', { photos: [shot], complete: true, tracks: [] })],
         {
           author: 'alice',
           base: [await contents('archives/alice/west-yard.r49', { photos: [shot], complete: false })],
@@ -437,7 +444,7 @@ describe('validate', () => {
 
     it('warns when a path now holds a different archive', async () => {
       const report = await validate(
-        [await build('archives/alice/west-yard.r49', { id: 'secondOneXX' })],
+        [await folder('archives/alice/west-yard.r49', { id: 'secondOneXX' })],
         { author: 'alice', base: [await contents('archives/alice/west-yard.r49', { id: 'firstOneXXX' })] }
       );
 
@@ -453,7 +460,7 @@ describe('validate', () => {
     it('warns below the recommended DPT and accepts the archive', async () => {
       const report = await validate(
         [
-          await build('archives/alice/west-yard.r49', {
+          await folder('archives/alice/west-yard.r49', {
             // 10 px over 800 mm at HO is far below the recommended DPT.
             calibration: [
               { px: { x: 0, y: 0 }, world: { x: 0, y: 0, z: 0 } },
@@ -474,7 +481,7 @@ describe('validate', () => {
 
     it('warns when calibration does not resolve at all', async () => {
       const result = await reportFor(
-        await build('archives/alice/west-yard.r49', { calibration: [], labels: [car()] })
+        await folder('archives/alice/west-yard.r49', { calibration: [], labels: [car()] })
       );
 
       expect(codes(result.warnings)).toContain('calibration/unresolved');
@@ -487,7 +494,7 @@ describe('validate', () => {
 
     it('warns about incomplete images', async () => {
       const result = await reportFor(
-        await build('archives/alice/west-yard.r49', { complete: false, images: 3 })
+        await folder('archives/alice/west-yard.r49', { complete: false, images: 3 })
       );
 
       expect(codes(result.warnings)).toContain('images/incomplete');
@@ -498,7 +505,7 @@ describe('validate', () => {
       // An all-background sample is exactly what the corpus wants, and an
       // earlier candidate check would have warned on the good case.
       const result = await reportFor(
-        await build('archives/alice/west-yard.r49', { labels: [], complete: true })
+        await folder('archives/alice/west-yard.r49', { labels: [], complete: true })
       );
 
       expect(result.warnings).toEqual([]);
@@ -509,7 +516,7 @@ describe('validate', () => {
   describe('fixtures/', () => {
     it('is held to the full bar, and has no place in the corpus', async () => {
       const result = await reportFor(
-        await build('fixtures/cars-0-10.r49', {
+        await folder('fixtures/cars-0-10.r49', {
           labels: [car({ provenance: 'proposed', proposed_by: 'v1.0.0' })],
         })
       );
@@ -584,17 +591,17 @@ describe('validate', () => {
       const report = await validate(
         [
           await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [photo] }),
-          await build('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
+          await zipped('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
         ],
         { author: 'alice' }
       );
       expect(codes(report.archives[0].errors)).toEqual(['images/duplicate']);
-      expect(codes(report.archives[1].errors)).toEqual(['images/duplicate']);
+      expect(codes(report.archives[1].errors)).toEqual(['path/shape', 'images/duplicate']);
     });
 
     it('blocks an id a folder archive in the corpus already has', async () => {
       const report = await validate(
-        [await build('archives/alice/west-yard.r49', { id: 'sameIdHere' })],
+        [await folder('archives/alice/west-yard.r49', { id: 'sameIdHere' })],
         {
           author: 'alice',
           corpus: [(await readContents(await folder('archives/bob/east.r49', { id: 'sameIdHere' })))!],
@@ -638,7 +645,7 @@ describe('validate', () => {
     });
 
     it('has each of its files refused under path/shape alone: a file is no archive', async () => {
-      const zip = await build('archives/alice/west-yard.r49');
+      const zip = await zipped('archives/alice/west-yard.r49');
       for (const input of [
         { path: 'archives/alice/west-yard.r49/manifest.json', bytes: new TextEncoder().encode('{}') },
         { path: 'archives/alice/west-yard.r49/img_0.jpg', bytes: A_JPEG },
@@ -656,7 +663,7 @@ describe('validate', () => {
   describe('facts, which the summary table renders', () => {
     it('counts images, labels and completeness, and reports the residual', async () => {
       const result = await reportFor(
-        await build('archives/alice/west-yard.r49', {
+        await folder('archives/alice/west-yard.r49', {
           images: 2,
           complete: false,
           labels: [car(), car({ id: 'car-2' })],

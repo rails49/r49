@@ -141,3 +141,20 @@ export function checkPath(path: string, author: string | null): Finding[] {
 
   return findings;
 }
+
+/**
+ * `path/shape` for an archive stored as a zip: the corpus stores an archive as
+ * a folder, so a zip under `archives/` is refused. A path does not say whether
+ * it is a zip or a folder, so the caller, which read it, asks.
+ */
+export function checkZip(path: string): Finding[] {
+  if (scopeOf(path) !== 'archives') return [];
+  return [
+    {
+      code: 'path/shape',
+      message:
+        `${path} is a zip. The corpus stores an archive as a folder: unpack it to ` +
+        `${path}/, with manifest.json and the images at its root.`,
+    },
+  ];
+}
