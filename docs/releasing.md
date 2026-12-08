@@ -14,6 +14,11 @@ Package versions follow semver and are separate from the format version.
    git push origin vX.Y.Z
    ```
 
+The tag is what ships r49 to the box: a bump PR from the shared Renovate
+preset (`renovate-config.json` in [rails49/.github](https://github.com/rails49/.github))
+then moves its pin in each repository that pins it, and merges itself when that
+repository's gate passes.
+
 The [release workflow](../.github/workflows/release.yml) publishes nothing for a
 tag that is not `vX.Y.Z`, not on `main`, or not the packages' version. It
 publishes the files it ran the conformance cases against.
