@@ -57,16 +57,16 @@ export async function mergeSubmission(
   const added = new Map<string, Uint8Array>();
   const refusals: MergeRefusal[] = [];
   for (const image of submission.getManifest().images) {
-    const held = images.get(image.filename);
-    if (held && !sameBytes(await corpus.getImage(image.filename), await bytesOf(submission, image.filename))) {
+    const corpusImage = images.get(image.filename);
+    if (corpusImage && !sameBytes(await corpus.getImage(image.filename), await bytesOf(submission, image.filename))) {
       refusals.push({
         filename: image.filename,
         reason: `${image.filename} holds other bytes than the image of that name in the corpus`,
       });
-    } else if (!held) {
+    } else if (!corpusImage) {
       added.set(image.filename, await bytesOf(submission, image.filename));
       report.added.push(image.filename);
-    } else if (labelsChanged(held, image)) {
+    } else if (labelsChanged(corpusImage, image)) {
       report.labelsChanged.push(image.filename);
     } else {
       report.unchanged.push(image.filename);
@@ -96,7 +96,7 @@ function sameBytes(a: Uint8Array | null, b: Uint8Array): boolean {
  * `labeled_complete`, whatever their key order.
  */
 export function labelsChanged(before: Image, after: Image): boolean {
-  return !same(entry(before), entry(after));
+  return !equalIgnoringKeyOrder(labelsOf(before), labelsOf(after));
 }
 
 /**
@@ -104,7 +104,7 @@ export function labelsChanged(before: Image, after: Image): boolean {
  * whatever their key order. No tracks and an empty list of tracks are the same.
  */
 export function layoutChanged(before: Layout, after: Layout): boolean {
-  return !same(layoutOf(before), layoutOf(after));
+  return !equalIgnoringKeyOrder(layoutOf(before), layoutOf(after));
 }
 
 /** The parts of a layout a reviewer checks: calibration, sensors, tracks and scale. */
@@ -112,13 +112,13 @@ function layoutOf({ calibration, sensors, tracks, scale }: Layout): unknown {
   return { calibration, sensors, tracks: tracks ?? [], scale };
 }
 
-/** What an image's manifest entry says about it, beyond its name. */
-function entry({ labeled_complete, labels }: Image): unknown {
+/** An image's labels and `labeled_complete`: what its manifest entry says beyond its name. */
+function labelsOf({ labeled_complete, labels }: Image): unknown {
   return { labeled_complete, labels };
 }
 
 /** Whether two parsed manifest values are equal, whatever their key order. */
-function same(a: unknown, b: unknown): boolean {
+function equalIgnoringKeyOrder(a: unknown, b: unknown): boolean {
   return canonical(a) === canonical(b);
 }
 
