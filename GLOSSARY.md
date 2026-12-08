@@ -108,7 +108,7 @@ How far the reference points disagree with the fitted scale, in image pixels. Se
 ### Labels
 
 **Car**:
-One locomotive, coach or wagon on the layout. See [FORMAT § Car label](FORMAT.md#car-label).
+One locomotive, coach or wagon on the layout: a unit that can be uncoupled from its neighbours. An articulated set, whose bodies share a bogie and cannot be uncoupled, is one car, even where the photo shows a seam. See [FORMAT § Car label](FORMAT.md#car-label).
 _Avoid_: vehicle, object, stock (for the thing itself)
 
 **Span**:
