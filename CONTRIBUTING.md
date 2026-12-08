@@ -92,15 +92,31 @@ training as ground truth is the one loop this corpus exists to prevent.
 
 ## Submitting
 
-1. Rename your file to a slug: lowercase, digits, hyphens. `cars 0-10.r49`
-   becomes `cars-0-10.r49`. CI blocks anything else, because spaces break the
-   tooling that walks the changed files.
-2. Put it in `archives/<your-github-handle>/`.
+The corpus stores each archive as a folder:
+
+```
+archives/<your-github-handle>/<slug>.r49/
+  manifest.json
+  <image files>
+```
+
+1. Choose a slug: lowercase, digits, hyphens. `cars 0-10` becomes `cars-0-10`.
+   CI blocks anything else, because spaces break the tooling that walks the
+   changed files.
+2. Unpack the `.r49` file the editor saves into a folder of that name under
+   `archives/<your-github-handle>/`, so that `manifest.json` and the images sit
+   at the folder's root. CI refuses a zip under `archives/`.
+
+   ```bash
+   unzip cars.r49 -d archives/<your-github-handle>/cars-0-10.r49
+   ```
+
 3. Open a pull request and confirm the three statements in the template.
 
-To change an archive that is already merged, edit it, save it, and replace the
-file. Keep its id and its image filenames: other projects refer to an image by
-archive id and filename, and CI warns when an update removes or renames one.
+To change an archive that is already merged, edit it, save it, and unpack it
+over its folder. Keep its id and its image filenames: other projects refer to
+an image by archive id and filename, and CI warns when an update removes or
+renames one.
 
 ### From a box
 

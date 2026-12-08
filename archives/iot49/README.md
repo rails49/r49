@@ -1,13 +1,14 @@
 # Ceiling captures
 
 Three 48 MP captures of an N-scale layout from a camera on the ceiling, taken
-to train the detector at the highest DPT available.
+to train the detector at the highest DPT available, then scaled down to the
+recommended DPT, 20.
 
-| Archive | Id | Images | Labels | DPT | Residual |
-| :--- | :--- | ---: | ---: | ---: | ---: |
-| `ceiling-2026-10-28.r49` | `0Rc97ho9K88` | 12 | 268 | 32.6 | 236 px |
-| `ceiling-2026-10-29.r49` | `0RdWS5uEHYG` | 12 | 397 | 32.6 | 165 px |
-| `ceiling-2026-10-29b.r49` | `0Re28B7eddY` | 11 | 382 | 32.4 | 155 px |
+| Archive | Id | Images | Labels | Width | DPT | Residual |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `ceiling-2026-10-28.r49` | `0Rc97ho9K88` | 12 | 268 | 4944 px | 20.0 | 145 px |
+| `ceiling-2026-10-29.r49` | `0RdWS5uEHYG` | 12 | 397 | 4956 px | 20.0 | 102 px |
+| `ceiling-2026-10-29b.r49` | `0Re28B7eddY` | 11 | 382 | 4972 px | 20.0 | 96 px |
 
 All labels are `human`. Every image is labeled complete except `IMG_2918.jpg`
 in `ceiling-2026-10-29b`.
@@ -37,9 +38,13 @@ keep each archive under GitHub's 100 MiB file limit. The ProRAW originals
 1. `sips -s format tiff IMG_x.DNG`, with Core Image RAW defaults.
 2. Pillow: apply the EXIF orientation, rotate 90° clockwise, and save as JPEG
    quality 95 with the ICC profile and no orientation tag.
+3. Pillow: resize each archive's images with Lanczos to the smallest 4:3 width
+   at which its DPT is 20 or more, and save as JPEG quality 95 with the ICC
+   profile. Labels, reference points, sensors and tracks are scaled by the
+   same factor.
 
-Every image is 8064 × 6048 landscape with no orientation tag, so browsers and
-Pillow see the same pixels.
+Every image is landscape, at its archive's width in the table above, with no
+orientation tag, so browsers and Pillow see the same pixels.
 
 ## Calibration
 
@@ -49,5 +54,5 @@ two at y 0 are at z 0.
 
 The residuals are large because the raised points do not appear as much larger
 as z 80 predicts. A camera tilt of about 5° would explain it. For
-`ceiling-2026-10-28`, a fit with all points at z 0 gives DPT 33.5 with a
-residual of 36 px. Treat DPT as good to about 3%.
+`ceiling-2026-10-28`, a fit with all points at z 0 gives DPT 20.5 with a
+residual of 22 px. Treat DPT as good to about 3%.

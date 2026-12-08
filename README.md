@@ -46,18 +46,21 @@ every Markdown link goes somewhere.
 ## The layout
 
 ```
-archives/<your-github-handle>/<slug>.r49    submissions
+archives/<your-github-handle>/<slug>.r49/   submissions, each a folder
+  manifest.json
+  <image files>
 ```
 
-The **id inside** an archive is its identity; the path is only where it happens
-to live. Renaming or moving a file does not make it a different archive. No two
+The corpus stores every archive as a folder, never as a zip. The **id inside**
+an archive is its identity; the path is only where it happens to live. Renaming
+or moving a folder does not make it a different archive. No two
 archives in the corpus share an id, and no photograph is in the corpus twice.
 The same layout photographed by two people is two archives, with two ids, in two
 directories.
 
 ## Submitting
 
-Open a pull request adding your archive. Read
+Open a pull request adding your archive's folder. Read
 **[CONTRIBUTING.md](CONTRIBUTING.md)** first — it is short, and the parts that
 matter most are not the obvious ones.
 
@@ -76,10 +79,10 @@ There is no generated index — the tree is the index. A committed manifest of
 what is here would be derived data living in git, drifting from the archives it
 describes.
 
-Archives are stored in plain git, not LFS. They are zips, so git cannot delta
-them and every revision keeps a full copy forever. That is a deliberate trade
-against contributor friction, which is the scarcer resource while the corpus is
-small. **Revisit if this repository passes a few hundred MB.**
+Archives are stored in plain git, not LFS. Git stores each file once, by the
+hash of its content, so an update that adds images stores and uploads only its
+new image files and its changed `manifest.json`. The images already here are
+not stored again.
 
 ## Licences
 
