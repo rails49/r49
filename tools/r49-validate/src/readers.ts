@@ -1,5 +1,5 @@
 import { R49Archive, R49Error, getDPT, getDPTResidual, type ImageMismatch } from '@rails49/r49';
-import type { ArchiveInput } from './validate.ts';
+import { loadArchive, type ArchiveInput } from './validate.ts';
 
 /**
  * Whether the Python package, `rails49-r49`, reads the corpus as the TypeScript
@@ -36,7 +36,7 @@ export const READER_TOLERANCE = 1e-9;
 export async function readOutcome(input: ArchiveInput): Promise<ReaderOutcome> {
   let archive: R49Archive;
   try {
-    archive = await R49Archive.load(input.bytes);
+    archive = await loadArchive(input);
   } catch (err) {
     if (!(err instanceof R49Error)) throw err;
     return {

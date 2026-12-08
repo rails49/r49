@@ -27,6 +27,20 @@ describe('what the TypeScript package makes of an archive', () => {
     expect(outcome.residual).toBeCloseTo(5.3452, 3);
   });
 
+  it('reads a folder as it reads the same files zipped, stray image included', async () => {
+    const zip = await JSZip.loadAsync(caseBytes());
+    zip.file('stray.jpg', new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    const files = new Map<string, Uint8Array>();
+    for (const file of Object.values(zip.files)) {
+      if (!file.dir) files.set(file.name, await file.async('uint8array'));
+    }
+    const outcome = await readOutcome({ path: 'archives/alice/west.r49', files });
+    expect(outcome.result).toBe('accept');
+    expect(outcome.dpt).toBeCloseTo(16.5885, 3);
+    expect(outcome.residual).toBeCloseTo(5.3452, 3);
+    expect(outcome.imageMismatches).toEqual([{ rule: 'images/orphan', filename: 'stray.jpg' }]);
+  });
+
   it('rejects with the format rule broken, and no fit', async () => {
     const zip = new JSZip();
     zip.file('manifest.json', '{');

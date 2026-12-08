@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import JSZip from 'jszip';
 import {
   R49Archive,
   R49Error,
@@ -23,10 +24,29 @@ import { isOk, type ArchiveReport, type Change, type Finding, type Report } from
  * someone has to keep in sync.
  */
 
-/** One archive to examine, with the repo-relative path it sits at. */
-export interface ArchiveInput {
-  readonly path: string;
-  readonly bytes: Uint8Array;
+/**
+ * One archive to examine, with the repo-relative path it sits at: a zip's bytes,
+ * or a folder's files by path from its root.
+ */
+export type ArchiveInput =
+  | { readonly path: string; readonly bytes: Uint8Array }
+  | { readonly path: string; readonly files: ReadonlyMap<string, Uint8Array> };
+
+/**
+ * Loads an archive, a zip or a folder. A folder ignores any path with a segment
+ * that starts with a dot, as FORMAT.md says.
+ *
+ * @throws An `R49Error` naming the format rule the archive breaks.
+ */
+export async function loadArchive(input: ArchiveInput): Promise<R49Archive> {
+  if ('bytes' in input) return await R49Archive.load(input.bytes);
+  const zip = new JSZip();
+  for (const [name, bytes] of input.files) {
+    if (!name.split('/').some(segment => segment.startsWith('.'))) zip.file(name, bytes);
+  }
+  const archive = new R49Archive(zip);
+  await archive.readAndValidateManifest();
+  return archive;
 }
 
 export interface ValidateOptions {
@@ -74,7 +94,7 @@ async function contentsOf(path: string, archive: R49Archive): Promise<Contents> 
 /** The contents of an archive that is not a submission, or `null` for one that will not open. */
 export async function readContents(input: ArchiveInput): Promise<Contents | null> {
   try {
-    return await contentsOf(input.path, await R49Archive.load(input.bytes));
+    return await contentsOf(input.path, await loadArchive(input));
   } catch {
     // An archive that does not load is not this submission's problem. It has
     // its own report if it was submitted here, and is somebody else's if not.
@@ -424,7 +444,7 @@ export async function validate(
 
     let archive: R49Archive;
     try {
-      archive = await R49Archive.load(input.bytes);
+      archive = await loadArchive(input);
     } catch (err) {
       // Every format rule but the two image rules is load()'s to refuse, and a
       // refusal is reported under the id of the rule broken. Anything else

@@ -424,7 +424,7 @@ A submission under `archives/<handle>/` is refused, with the id shown, unless:
 | `images/duplicate` | No image has the same bytes as another image in this archive or in any other archive in the corpus. |
 | `labels/provenance` | No label is `proposed`. A person reviews every proposal, which makes it `corrected`. |
 | `labels/class` | Every label's `class` is in the [vocabulary](#the-vocabulary). |
-| `path/shape` | The file sits at `archives/<handle>/<slug>.r49`. A submission is a zip: a file inside a folder `archives/<handle>/<slug>.r49/` is refused. |
+| `path/shape` | The archive, a zip or a folder, sits at `archives/<handle>/<slug>.r49`. A file inside a folder archive is part of that archive. |
 | `path/slug` | The file name is lowercase letters, digits and single hyphens, then `.r49`. |
 | `path/owner` | `<handle>` is the GitHub handle of whoever submits it. |
 
