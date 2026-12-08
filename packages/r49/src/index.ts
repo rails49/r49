@@ -14,6 +14,11 @@
 // There is no v3 path: loading anything else fails on the version number.
 export { R49Archive, type ArchiveWriter } from './archive.ts';
 
+//── Merge ────────────────────────────────────────────────────────────────────
+// An update to a corpus archive: a submission with the same id adds images and
+// changes labels, and every image it leaves out stays.
+export { mergeSubmission, MergeRefused, type MergeReport, type MergeRefusal } from './merge.ts';
+
 //── Rules ────────────────────────────────────────────────────────────────────
 // Every refusal names the rule it broke, by a stable id from one closed set, so
 // two implementations and the conformance cases agree on *why* an archive was

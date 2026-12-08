@@ -95,6 +95,36 @@ last, by rename: `writeChanges` keeps the order, and the caller's `put` must mak
 each write atomic. The next call after a rejected `put` or `remove` writes what is
 still unwritten. It throws on a zip, which `export()` writes.
 
+### Merging a submission into the corpus
+
+```typescript
+import { R49Archive, mergeSubmission, MergeRefused } from '@rails49/r49';
+
+const corpus = await R49Archive.load('https://example.org/archives/alice/layout.r49/');
+const submission = await R49Archive.load('http://box/archive/');
+try {
+  const { archive, report } = await mergeSubmission(corpus, submission);
+  // report: { added, labelsChanged, unchanged, layoutChanged }
+  await archive.writeChanges(writer);
+} catch (err) {
+  if (err instanceof MergeRefused) console.error(err.refusals); // [{ filename, reason }]
+  else throw err;
+}
+```
+
+`mergeSubmission` merges a submission into the corpus archive with the same id.
+It adds each image whose filename the corpus archive does not hold. An image
+with the same filename and bytes takes the submission's labels and
+`labeled_complete`. An image with the same filename and other bytes is refused.
+An image the submission leaves out stays, with its labels. The id, camera and
+layout come from the submission, and `layoutChanged` says whether its
+calibration, sensors, tracks or scale differ.
+
+The merge changes the corpus archive in place and returns it. On a refusal it
+throws `MergeRefused`, which lists each refused image and the reason, and leaves
+the corpus archive as it was. It merges every image the submission names: a
+caller that sends only images labeled complete filters the others out first.
+
 ## Licence
 
 [MIT](https://github.com/rails49/r49/blob/main/LICENSE-MIT). It moved here from
