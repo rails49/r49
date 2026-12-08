@@ -36,13 +36,16 @@ export type Change =
       readonly renamed: number;
       /** Filenames kept, holding different bytes. */
       readonly replaced: number;
-      /** Filenames, as submitted, of kept or renamed images whose labels changed. */
+      /**
+       * Filenames, as submitted, of kept or renamed images whose labels or
+       * `labeled_complete` changed, by `labelsChanged` from `@rails49/r49`.
+       */
       readonly relabeled: readonly string[];
       /** Kept or renamed images now labeled complete that were not. */
       readonly completed: number;
       /** Kept or renamed images labeled complete before and not now. */
       readonly uncompleted: number;
-      /** Whether the calibration, sensors, tracks or scale changed. */
+      /** Whether the calibration, sensors, tracks or scale changed, by `layoutChanged` from `@rails49/r49`. */
       readonly layout: boolean;
     };
 

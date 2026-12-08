@@ -6,6 +6,8 @@ import {
   getDPT,
   getDPTResidual,
   isKnownClass,
+  labelsChanged,
+  layoutChanged,
   type Image,
   type ManifestData,
 } from '@rails49/r49';
@@ -402,9 +404,6 @@ function compareWithBase(
     });
   }
 
-  const labels = (img: Image) => JSON.stringify(img.labels);
-  const layout = ({ calibration, sensors, tracks, scale }: ManifestData['layout']) =>
-    JSON.stringify([calibration, sensors, tracks, scale]);
   const change: Change = {
     kind: 'update',
     from: earlier.path,
@@ -412,10 +411,10 @@ function compareWithBase(
     removed: removed.length,
     renamed: renamed.length,
     replaced: replaced.length,
-    relabeled: kept.filter(([a, b]) => labels(a) !== labels(b)).map(([, b]) => b.filename),
+    relabeled: kept.filter(([a, b]) => labelsChanged(a, b)).map(([, b]) => b.filename),
     completed: kept.filter(([a, b]) => !a.labeled_complete && b.labeled_complete).length,
     uncompleted: kept.filter(([a, b]) => a.labeled_complete && !b.labeled_complete).length,
-    layout: layout(earlier.manifest.layout) !== layout(submitted.manifest.layout),
+    layout: layoutChanged(earlier.manifest.layout, submitted.manifest.layout),
   };
   return { change, warnings };
 }

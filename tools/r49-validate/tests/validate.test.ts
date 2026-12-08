@@ -28,6 +28,8 @@ interface Build {
   id?: string;
   calibration?: typeof CALIBRATED | [];
   sensors?: { id: string; x: number; y: number }[];
+  /** The layout's tracks; left out of the manifest when not given. */
+  tracks?: unknown[];
   labels?: Record<string, unknown>[];
   complete?: boolean;
   images?: number;
@@ -60,6 +62,7 @@ async function build(path: string, opts: Build = {}): Promise<{ path: string; by
       scale: 'HO',
       calibration: { points: opts.calibration ?? CALIBRATED },
       sensors: opts.sensors ?? [],
+      ...(opts.tracks && { tracks: opts.tracks }),
     },
     camera: { resolution: { width: 1920, height: 1080 } },
     images,
@@ -368,6 +371,7 @@ describe('validate', () => {
         [
           await build('archives/alice/west-yard.r49', {
             // a kept and relabeled, b renamed to e, c a new photograph, d gone, f new.
+            // a and e are newly complete, which relabels e too.
             photos: [a, b, aPhoto(), aPhoto()],
             filenames: ['a.jpg', 'e.jpg', 'c.jpg', 'f.jpg'],
             labels: [car()],
@@ -388,7 +392,7 @@ describe('validate', () => {
         removed: 1,
         renamed: 1,
         replaced: 1,
-        relabeled: ['a.jpg'],
+        relabeled: ['a.jpg', 'e.jpg'],
         completed: 2,
         uncompleted: 0,
         layout: true,
@@ -414,6 +418,21 @@ describe('validate', () => {
 
       const change = report.archives[0].change;
       expect(change?.kind === 'update' && change.layout).toBe(true);
+    });
+
+    it('counts what r49-pull counts: a new labeled-complete mark relabels, an empty track list is no layout change', async () => {
+      const shot = aPhoto();
+      const report = await validate(
+        [await build('archives/alice/west-yard.r49', { photos: [shot], complete: true, tracks: [] })],
+        {
+          author: 'alice',
+          base: [await contents('archives/alice/west-yard.r49', { photos: [shot], complete: false })],
+        }
+      );
+
+      const change = report.archives[0].change;
+      expect(change?.kind === 'update' && change.relabeled).toEqual(['img_0.jpg']);
+      expect(change?.kind === 'update' && change.layout).toBe(false);
     });
 
     it('warns when a path now holds a different archive', async () => {
