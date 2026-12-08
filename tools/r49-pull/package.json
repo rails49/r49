@@ -1,0 +1,23 @@
+{
+  "name": "@rails49/r49-pull",
+  "version": "0.1.0",
+  "description": "Merges a box's archive into a checkout of the corpus",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "r49-pull": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "node --import ../../scripts/test/register.mjs --test 'tests/**/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rails49/r49": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.9.2",
+    "typescript": "^5.9.3"
+  }
+}
