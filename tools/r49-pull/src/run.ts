@@ -19,7 +19,7 @@ Exit codes: 0 done, 1 the merge refused an image and nothing was written,
 `.trim();
 
 /** What the command reads from and writes to, so a test can stand in for each. */
-export interface Io {
+export interface Environment {
   /** The checkout of the corpus. */
   cwd: string;
   /** The GitHub user the archive belongs to. */
@@ -29,7 +29,7 @@ export interface Io {
 }
 
 /** Runs `r49-pull` with `argv` and returns its exit code. */
-export async function run(argv: readonly string[], io: Io): Promise<number> {
+export async function run(argv: readonly string[], io: Environment): Promise<number> {
   const { values, positionals } = parseArgs({
     args: [...argv],
     options: { slug: { type: 'string' }, help: { type: 'boolean' } },
@@ -45,14 +45,14 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   }
 
   const submission = await R49Archive.load(positionals[0]);
-  const data = submission.getManifest();
-  submission.setManifest({ ...data, images: data.images.filter(image => image.labeled_complete) });
+  const boxManifest = submission.getManifest();
+  submission.setManifest({ ...boxManifest, images: boxManifest.images.filter(image => image.labeled_complete) });
 
   const handle = await io.handle();
-  let folder = await archiveWithId(io.cwd, handle, data.id);
-  let start: Uint8Array | undefined;
+  let folder = await archiveWithId(io.cwd, handle, boxManifest.id);
+  let emptyManifest: Uint8Array | undefined;
   if (folder === null) {
-    const slug = values.slug ?? slugOf(data.layout.name ?? '');
+    const slug = values.slug ?? slugOf(boxManifest.layout.name ?? '');
     if (!SLUG.test(slug)) {
       io.err(`"${slug}" is not a slug: give one of lowercase letters, digits and hyphens with --slug.\n`);
       return 2;
@@ -63,15 +63,15 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return 2;
     }
     // A new archive is merged into one with no images.
-    start = new TextEncoder().encode(JSON.stringify({ ...data, images: [] }));
+    emptyManifest = new TextEncoder().encode(JSON.stringify({ ...boxManifest, images: [] }));
   }
   const root = join(io.cwd, folder);
-  const served = await serveFolder(root, start);
+  const served = await serveFolder(root, emptyManifest);
   try {
     const corpus = await R49Archive.load(served.url);
     const { archive, report } = await mergeSubmission(corpus, submission);
     await archive.writeChanges(folderWriter(root));
-    io.out(reportText(start ? `${folder} (new)` : folder, report));
+    io.out(reportText(emptyManifest ? `${folder} (new)` : folder, report));
     return 0;
   } catch (err) {
     if (!(err instanceof MergeRefused)) throw err;
