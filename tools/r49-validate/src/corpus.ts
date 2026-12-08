@@ -42,20 +42,32 @@ export function inCorpus(path: string): boolean {
 }
 
 /**
- * Whether a path is a file inside a folder named `*.r49`. The format calls that
- * folder an archive, but a submission is a zip, so such a file is refused.
+ * Whether a path is a file inside a folder named `*.r49`. Such a file is part of
+ * that folder's archive, not an archive of its own.
  */
 export function insideFolderArchive(path: string): boolean {
   return segments(path).slice(0, -1).some(s => s.endsWith('.r49'));
 }
 
 /**
- * The paths among `paths` the validator judges, sorted: the corpus's `.r49`
- * files, and every file inside a folder named `*.r49`. Leaving those out would
- * let a folder into the corpus unchecked.
+ * The archive a path belongs to: the outermost folder named `*.r49` that holds
+ * it, or the path itself.
+ */
+export function archiveOf(path: string): string {
+  const parts = segments(path);
+  const folder = parts.slice(0, -1).findIndex(s => s.endsWith('.r49'));
+  return folder === -1 ? path : parts.slice(0, folder + 1).join('/');
+}
+
+/**
+ * The archives among `paths` the validator judges, sorted and each named once:
+ * the corpus's `.r49` zips and folders, a folder named for any file inside it.
  */
 export function corpusArchives(paths: readonly string[]): string[] {
-  return paths.filter(p => inCorpus(p) && (p.endsWith('.r49') || insideFolderArchive(p))).sort();
+  const archives = paths
+    .filter(p => inCorpus(p) && (p.endsWith('.r49') || insideFolderArchive(p)))
+    .map(archiveOf);
+  return [...new Set(archives)].sort();
 }
 
 /** Which bar this path is held to. */
@@ -90,8 +102,8 @@ export function checkPath(path: string, author: string | null): Finding[] {
     findings.push({
       code: 'path/shape',
       message:
-        `${path} is inside a folder named *.r49. The format allows a folder, but a submission ` +
-        `is a zip: zip the folder's contents and submit archives/<your-github-handle>/<slug>.r49.`,
+        `${path} is part of the archive ${archiveOf(path)}, not an archive of its own. ` +
+        `Validate the archive.`,
     });
     return findings;
   }

@@ -37,16 +37,28 @@ describe('corpus paths', () => {
       ]);
     });
 
-    it('lists every file inside a folder named *.r49, which is how a folder gets refused', () => {
+    it('names a folder archive once for the files inside it', () => {
       const paths = [
         'archives/alice/west.r49/manifest.json',
         'archives/alice/west.r49/images/a.jpg',
+        'archives/alice/west.r49/b.jpg',
         'archives/alice/notes.txt',
+        'archives/bob/east.r49',
         'conformance/cases/x.r49/manifest.json',
       ];
-      expect(corpusArchives(paths)).toEqual([
-        'archives/alice/west.r49/images/a.jpg',
-        'archives/alice/west.r49/manifest.json',
+      expect(corpusArchives(paths)).toEqual(['archives/alice/west.r49', 'archives/bob/east.r49']);
+    });
+
+    it('names a folder archive given as the folder itself', () => {
+      expect(corpusArchives(['archives/alice/west.r49', 'archives/alice/west.r49/a.jpg'])).toEqual([
+        'archives/alice/west.r49',
+      ]);
+    });
+
+    it('names the outermost folder named *.r49, even at a depth the layout does not define', () => {
+      expect(corpusArchives(['archives/alice/west.r49/inner.r49', 'archives/west.r49/a.jpg'])).toEqual([
+        'archives/alice/west.r49',
+        'archives/west.r49',
       ]);
     });
   });
@@ -112,15 +124,19 @@ describe('corpus paths', () => {
       expect(codes(findings)).toEqual(['path/shape']);
     });
 
-    it('refuses a file inside a folder named *.r49, saying a submission is a zip', () => {
-      for (const path of [
-        'archives/alice/west.r49/manifest.json',
-        'archives/alice/west.r49/images/a.jpg',
-        'archives/west.r49/manifest.json',
+    it('accepts a folder archive as it accepts a zip', () => {
+      expect(checkPath('archives/alice/west-yard.r49', 'alice')).toEqual([]);
+      expect(codes(checkPath('archives/bob/west-yard.r49', 'alice'))).toEqual(['path/owner']);
+    });
+
+    it('refuses a file inside a folder archive as a submission, naming the archive it is part of', () => {
+      for (const [path, archive] of [
+        ['archives/alice/west.r49/manifest.json', 'archives/alice/west.r49'],
+        ['archives/alice/west.r49/images/a.jpg', 'archives/alice/west.r49'],
       ]) {
         const findings = checkPath(path, 'alice');
         expect(codes(findings)).toEqual(['path/shape']);
-        expect(findings[0].message).toContain('zip');
+        expect(findings[0].message).toContain(`part of the archive ${archive}`);
       }
     });
 
