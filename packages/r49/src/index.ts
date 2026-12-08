@@ -16,8 +16,17 @@ export { R49Archive, type ArchiveWriter } from './archive.ts';
 
 //── Merge ────────────────────────────────────────────────────────────────────
 // An update to a corpus archive: a submission with the same id adds images and
-// changes labels, and every image it leaves out stays.
-export { mergeSubmission, MergeRefused, type MergeReport, type MergeRefusal } from './merge.ts';
+// changes labels, and every image it leaves out stays. labelsChanged and
+// layoutChanged are the merge's comparisons, for a reader that reports an
+// update the way the merge does.
+export {
+  mergeSubmission,
+  labelsChanged,
+  layoutChanged,
+  MergeRefused,
+  type MergeReport,
+  type MergeRefusal,
+} from './merge.ts';
 
 //── Rules ────────────────────────────────────────────────────────────────────
 // Every refusal names the rule it broke, by a stable id from one closed set, so

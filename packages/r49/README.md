@@ -125,6 +125,21 @@ throws `MergeRefused`, which lists each refused image and the reason, and leaves
 the corpus archive as it was. It merges every image the submission names: a
 caller that sends only images labeled complete filters the others out first.
 
+The merge's two comparisons are exported, for a reader that reports an update
+as the merge does:
+
+```typescript
+import { labelsChanged, layoutChanged } from '@rails49/r49';
+
+labelsChanged(before, after); // two Image entries for one photograph
+layoutChanged(before.layout, after.layout); // two manifests' layouts
+```
+
+`labelsChanged` is true when the labels or `labeled_complete` differ.
+`layoutChanged` is true when the calibration, sensors, tracks or scale differ;
+a layout with no tracks and one with an empty list of tracks are the same. Both
+ignore key order.
+
 ## Licence
 
 [MIT](https://github.com/rails49/r49/blob/main/LICENSE-MIT). It moved here from

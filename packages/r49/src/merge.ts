@@ -1,5 +1,5 @@
 import type { R49Archive } from './archive.ts';
-import type { Image } from './manifest.schema.ts';
+import type { Image, Layout } from './manifest.schema.ts';
 
 /** What {@link mergeSubmission} did to the corpus archive, by image filename. */
 export interface MergeReport {
@@ -66,15 +66,15 @@ export async function mergeSubmission(
     } else if (!held) {
       added.set(image.filename, await bytesOf(submission, image.filename));
       report.added.push(image.filename);
-    } else if (same(entry(held), entry(image))) {
-      report.unchanged.push(image.filename);
-    } else {
+    } else if (labelsChanged(held, image)) {
       report.labelsChanged.push(image.filename);
+    } else {
+      report.unchanged.push(image.filename);
     }
     images.set(image.filename, image);
   }
   if (refusals.length > 0) throw new MergeRefused(refusals);
-  report.layoutChanged = !same(layoutOf(corpus), layoutOf(submission));
+  report.layoutChanged = layoutChanged(corpus.getManifest().layout, submission.getManifest().layout);
   corpus.setManifest({ ...submission.getManifest(), images: [...images.values()] });
   for (const [filename, bytes] of added) await corpus.addImage(filename, bytes);
   return { archive: corpus, report };
@@ -91,9 +91,24 @@ function sameBytes(a: Uint8Array | null, b: Uint8Array): boolean {
   return a !== null && a.length === b.length && a.every((byte, i) => byte === b[i]);
 }
 
+/**
+ * Whether two manifest entries for one image differ in their labels or
+ * `labeled_complete`, whatever their key order.
+ */
+export function labelsChanged(before: Image, after: Image): boolean {
+  return !same(entry(before), entry(after));
+}
+
+/**
+ * Whether two layouts differ in their calibration, sensors, tracks or scale,
+ * whatever their key order. No tracks and an empty list of tracks are the same.
+ */
+export function layoutChanged(before: Layout, after: Layout): boolean {
+  return !same(layoutOf(before), layoutOf(after));
+}
+
 /** The parts of a layout a reviewer checks: calibration, sensors, tracks and scale. */
-function layoutOf(archive: R49Archive): unknown {
-  const { calibration, sensors, tracks, scale } = archive.getManifest().layout;
+function layoutOf({ calibration, sensors, tracks, scale }: Layout): unknown {
   return { calibration, sensors, tracks: tracks ?? [], scale };
 }
 
