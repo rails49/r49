@@ -51,11 +51,13 @@ shots invalidates all three at once. Vary the lighting and the rolling stock
 *within* an archive; a new camera position is a new archive. This is the easiest
 way to ruin an otherwise excellent submission.
 
-**Please include some car-free frames.** Clear the track, shoot a few images,
-mark them complete, and label nothing. This is the single most valuable thing
-you can send and it is not obvious: a picture with no cars in it, asserted
-complete, is a *verified* statement about what background looks like — and it
-costs you no labeling work at all.
+**Car-free frames matter only for track that is never clear.** Any image you
+mark complete is already a *verified* statement about what background looks
+like: every area without a label is background a person has checked. So an
+archive in which every stretch of track is free of cars in at least one complete
+image gains nothing from a car-free frame. Where some track has a car on it in
+every complete image, clear it, shoot a frame, mark it complete, and label
+nothing.
 
 **Image count is a target, not a floor.** A couple of dozen frames across varied
 conditions is a good archive. There is no minimum, and a six-image archive of an
@@ -82,8 +84,7 @@ see [FORMAT § Car label](FORMAT.md#car-label).
 
 **`labeled_complete` is the one claim only you can make.** Nothing can verify
 that *every* car in an image has been labeled, so nothing pretends to. Tick it
-when it is true. An image marked complete with zero cars is perfectly valid —
-that is the all-background sample asked for above.
+when it is true. An image marked complete with zero cars is valid.
 
 **Assisted labeling is welcome, but check every proposal.** A proposal you
 leave as it is stays `proposed`; one you edit becomes `corrected`. Marking an
