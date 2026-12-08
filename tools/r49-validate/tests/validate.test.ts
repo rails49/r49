@@ -146,11 +146,12 @@ describe('validate', () => {
       expect(result.scope).toBe('archives');
     });
 
-    it('refuses a zip under archives/: the corpus stores an archive as a folder', async () => {
+    it('refuses a zip under archives/', async () => {
       const result = await reportFor(await zipped('archives/alice/west-yard.r49', { labels: [car()] }));
 
       expect(codes(result.errors)).toEqual(['path/shape']);
-      expect(result.errors[0].message).toContain('archives/alice/west-yard.r49/');
+      expect(result.errors[0].message).toContain('archives/alice/west-yard.r49 is a zip');
+      expect(result.errors[0].message).toContain('Delete the zip and unpack it to a folder of that name');
     });
 
     it('reports bytes that are not a zip under the format rule they break', async () => {

@@ -61,7 +61,8 @@ export function archiveOf(path: string): string {
 
 /**
  * The archives among `paths` the validator judges, sorted and each named once:
- * the corpus's `.r49` zips and folders, a folder named for any file inside it.
+ * the corpus's folder archives, a folder named for any file inside it, and any
+ * zip under `archives/`, so that it can be refused.
  */
 export function corpusArchives(paths: readonly string[]): string[] {
   const archives = paths
@@ -87,7 +88,8 @@ export function handleOf(path: string): string | null {
 }
 
 /**
- * The path rules: `path/shape`, `path/slug` and `path/owner`.
+ * The path rules: `path/shape` for a file inside a folder archive or a path
+ * outside `archives/<handle>/<slug>.r49`, `path/slug` and `path/owner`.
  *
  * @param path Repo-relative path of the submitted file.
  * @param author The PR author's handle, or `null` when unknown (a local run).
@@ -142,19 +144,15 @@ export function checkPath(path: string, author: string | null): Finding[] {
   return findings;
 }
 
-/**
- * `path/shape` for an archive stored as a zip: the corpus stores an archive as
- * a folder, so a zip under `archives/` is refused. A path does not say whether
- * it is a zip or a folder, so the caller, which read it, asks.
- */
-export function checkZip(path: string): Finding[] {
+/** Refuses a zip at `archives/<handle>/<slug>.r49` under `path/shape`. */
+export function refuseZipInCorpus(path: string): Finding[] {
   if (scopeOf(path) !== 'archives') return [];
   return [
     {
       code: 'path/shape',
       message:
-        `${path} is a zip. The corpus stores an archive as a folder: unpack it to ` +
-        `${path}/, with manifest.json and the images at its root.`,
+        `${path} is a zip. The corpus stores an archive as a folder. Delete the zip and ` +
+        `unpack it to a folder of that name, with manifest.json and the images at its root.`,
     },
   ];
 }
