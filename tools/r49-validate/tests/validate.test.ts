@@ -515,8 +515,8 @@ describe('validate', () => {
     });
 
     it('says nothing about a complete image with zero labels', async () => {
-      // An all-background sample is exactly what the corpus wants, and an
-      // earlier candidate check would have warned on the good case.
+      // An all-background sample is valid, and an earlier candidate check
+      // would have warned on it.
       const result = await reportFor(
         await folder('archives/alice/west-yard.r49', { labels: [], complete: true })
       );

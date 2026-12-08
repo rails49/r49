@@ -26,4 +26,4 @@ editing the file.
 - [ ] Every image I marked complete really is complete: no unlabeled car in it.
 - [ ] I reviewed every proposed label rather than accepting them unread.
 - [ ] Track that has a car on it in every complete image also appears in a
-      car-free frame, marked complete. *(Optional.)*
+      car-free image, marked complete. *(Optional.)*
