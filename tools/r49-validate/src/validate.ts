@@ -148,14 +148,14 @@ function checkLabels(archive: R49Archive): Finding[] {
 
   for (const image of archive.getManifest().images) {
     for (const label of image.labels) {
-      if (label.provenance === 'proposed') {
+      if (label.provenance === 'proposed' && !image.labeled_complete) {
         findings.push({
           code: 'labels/provenance',
           message:
-            `${image.filename}: label ${label.id} is still "proposed" — untouched model output. ` +
-            `Review it, then set its provenance to "corrected" and keep its proposed_by, which ` +
-            `is accepted here. Training on unreviewed proposals is the one thing this corpus ` +
-            `exists to prevent.`,
+            `${image.filename}: label ${label.id} is "proposed" in an image not labeled ` +
+            `complete — model output nobody has confirmed. Check every label in the image, ` +
+            `then mark it labeled complete, or remove the image. Training on unreviewed ` +
+            `proposals is the one thing this corpus exists to prevent.`,
         });
       }
       if (!isKnownClass(label.class)) {

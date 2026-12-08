@@ -203,20 +203,32 @@ describe('validate', () => {
       expect(result.dpt).not.toBeNull();
     });
 
-    it('blocks an untouched proposal, and accepts a corrected one', async () => {
-      const proposed = await reportFor(
+    it('blocks a proposal in an image not labeled complete, and accepts one in a complete image', async () => {
+      const unchecked = await reportFor(
         await folder('archives/alice/west-yard.r49', {
           labels: [car({ provenance: 'proposed', proposed_by: 'v1.0.0' })],
+          complete: false,
         })
       );
-      expect(codes(proposed.errors)).toContain('labels/provenance');
-      const message = proposed.errors.find(f => f.code === 'labels/provenance')!.message;
-      expect(message).toContain('Review it');
+      expect(codes(unchecked.errors)).toContain('labels/provenance');
+      const message = unchecked.errors.find(f => f.code === 'labels/provenance')!.message;
+      expect(message).toContain('labeled complete');
       expect(message).not.toMatch(/editor|\bapp\b/i);
 
+      const checked = await reportFor(
+        await folder('archives/alice/west-yard.r49', {
+          labels: [car({ provenance: 'proposed', proposed_by: 'v1.0.0' })],
+          complete: true,
+        })
+      );
+      expect(checked.errors).toEqual([]);
+    });
+
+    it('accepts a corrected label in an image not labeled complete', async () => {
       const corrected = await reportFor(
         await folder('archives/alice/west-yard.r49', {
           labels: [car({ provenance: 'corrected', proposed_by: 'v1.0.0' })],
+          complete: false,
         })
       );
       // Assisted labeling must survive the corpus, or rails49/occupancy#13's
@@ -519,6 +531,7 @@ describe('validate', () => {
       const result = await reportFor(
         await folder('fixtures/cars-0-10.r49', {
           labels: [car({ provenance: 'proposed', proposed_by: 'v1.0.0' })],
+          complete: false,
         })
       );
       expect(result.scope).toBe('unknown');

@@ -422,7 +422,7 @@ A submission under `archives/<handle>/` is refused, with the id shown, unless:
 | *a format rule id* | The archive is valid under every [format rule](#format-rules). |
 | `archive/id-collision` | No other archive in the corpus has the same `id`. |
 | `images/duplicate` | No image has the same bytes as another image in this archive or in any other archive in the corpus. |
-| `labels/provenance` | No label is `proposed`. A person reviews every proposal, which makes it `corrected`. |
+| `labels/provenance` | No label is `proposed` in an image not labeled complete. Marking an image complete confirms every label in it, proposals included. |
 | `labels/class` | Every label's `class` is in the [vocabulary](#the-vocabulary). |
 | `path/shape` | The archive is a folder at `archives/<handle>/<slug>.r49`. A zip there is refused. A file inside a folder archive is part of that archive. |
 | `path/slug` | The folder name is lowercase letters, digits and single hyphens, then `.r49`. |
