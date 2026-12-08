@@ -39,11 +39,11 @@ Only paths under `archives/`, the corpus, are judged. Any other
 path is skipped with a note on stderr: the cases under `conformance/` break
 format rules on purpose and are not submissions.
 
-`list` prints the corpus archives, each ending in NUL: every `.r49` under
-`archives/`, or, given paths, those of them in the corpus. The
-gate and the workflows take the corpus from it. It also prints every file inside
-a folder named `*.r49`, so that the validator refuses each under `path/shape`: a
-submission is a zip.
+`list` prints the corpus archives, each ending in NUL: every `.r49` zip or
+folder under `archives/`, or, given paths, the archives they are in. A file
+inside a folder named `*.r49` names that folder, once. The gate and the
+workflows take the corpus from it. The validator, given a file inside a folder
+archive, validates the folder.
 
 ```bash
 node tools/r49-validate/dist/cli.js list | xargs -0 node tools/r49-validate/dist/cli.js

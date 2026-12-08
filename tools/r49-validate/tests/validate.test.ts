@@ -39,7 +39,7 @@ interface Build {
   missingImage?: boolean;
 }
 
-async function build(path: string, opts: Build = {}): Promise<ArchiveInput> {
+async function build(path: string, opts: Build = {}): Promise<{ path: string; bytes: Uint8Array }> {
   const archive = new R49Archive();
   const count = opts.photos?.length ?? opts.images ?? 1;
   const photos = opts.photos ?? Array.from({ length: count }, aPhoto);
@@ -78,6 +78,16 @@ async function build(path: string, opts: Build = {}): Promise<ArchiveInput> {
   }
 
   return { path, bytes: await archive.export() };
+}
+
+/** A built archive stored as a folder: the zip's files, by path from its root. */
+async function folder(path: string, opts: Build = {}): Promise<ArchiveInput> {
+  const zip = await JSZip.loadAsync((await build(path, opts)).bytes);
+  const files = new Map<string, Uint8Array>();
+  for (const file of Object.values(zip.files)) {
+    if (!file.dir) files.set(file.name, await file.async('uint8array'));
+  }
+  return { path, files };
 }
 
 /**
@@ -489,8 +499,126 @@ describe('validate', () => {
     });
   });
 
-  describe('a folder named *.r49', () => {
-    it('has its files refused under path/shape alone: a submission is a zip', async () => {
+  describe('a folder archive', () => {
+    it('passes a well-formed folder with no findings at all', async () => {
+      const result = await reportFor(
+        await folder('archives/alice/west-yard.r49', { labels: [car()] })
+      );
+
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(result.scope).toBe('archives');
+      expect(result.images).toBe(1);
+      expect(result.labels).toBe(1);
+    });
+
+    it('ignores a path with a segment that starts with a dot, and blocks any other stray file', async () => {
+      const input = await folder('archives/alice/west-yard.r49');
+      const files = new Map('files' in input ? input.files : []);
+      files.set('.DS_Store', A_JPEG);
+      files.set('.git/HEAD', A_JPEG);
+      files.set('shots/.DS_Store', A_JPEG);
+      expect((await reportFor({ ...input, files })).errors).toEqual([]);
+
+      files.set('stray.jpg', A_JPEG);
+      expect(codes((await reportFor({ ...input, files })).errors)).toEqual(['images/orphan']);
+    });
+
+    it('reports a folder with no manifest under archive/no-manifest', async () => {
+      const result = await reportFor({
+        path: 'archives/alice/west-yard.r49',
+        files: new Map([['img_0.jpg', A_JPEG]]),
+      });
+      expect(codes(result.errors)).toEqual(['archive/no-manifest']);
+    });
+
+    it('blocks an image another folder archive has, beside it or in the corpus', async () => {
+      const photo = aPhoto();
+      const report = await validate(
+        [
+          await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [photo] }),
+          await folder('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
+        ],
+        { author: 'alice' }
+      );
+      expect(codes(report.archives[0].errors)).toEqual(['images/duplicate']);
+      expect(codes(report.archives[1].errors)).toEqual(['images/duplicate']);
+
+      const shared = aPhoto();
+      const beside = await validate(
+        [await folder('archives/alice/west-yard.r49', { photos: [shared] })],
+        {
+          author: 'alice',
+          corpus: [
+            (await readContents(
+              await folder('archives/bob/east-yard.r49', { id: 'bobsArchive', photos: [shared] })
+            ))!,
+          ],
+        }
+      );
+      expect(codes(beside.archives[0].errors)).toEqual(['images/duplicate']);
+      expect(beside.archives[0].errors[0].message).toContain('archives/bob/east-yard.r49: img_0.jpg');
+    });
+
+    it('blocks an image shared by a folder archive and a zip, either way round', async () => {
+      const photo = aPhoto();
+      const report = await validate(
+        [
+          await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [photo] }),
+          await build('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
+        ],
+        { author: 'alice' }
+      );
+      expect(codes(report.archives[0].errors)).toEqual(['images/duplicate']);
+      expect(codes(report.archives[1].errors)).toEqual(['images/duplicate']);
+    });
+
+    it('blocks an id a folder archive in the corpus already has', async () => {
+      const report = await validate(
+        [await build('archives/alice/west-yard.r49', { id: 'sameIdHere' })],
+        {
+          author: 'alice',
+          corpus: [(await readContents(await folder('archives/bob/east.r49', { id: 'sameIdHere' })))!],
+        }
+      );
+      expect(codes(report.archives[0].errors)).toEqual(['archive/id-collision']);
+      expect(report.archives[0].errors[0].message).toContain('archives/bob/east.r49');
+    });
+
+    it('warns on an update stored as a folder, over a base stored as a folder', async () => {
+      const [a, b, c, d] = [aPhoto(), aPhoto(), aPhoto(), aPhoto()];
+      const earlier = (await readContents(
+        await folder('archives/alice/west-yard.r49', {
+          photos: [a, b, c, d],
+          filenames: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'],
+        })
+      ))!;
+      const report = await validate(
+        [
+          await folder('archives/alice/west-yard.r49', {
+            // a kept, b renamed to e, c a new photograph, d gone.
+            photos: [a, b, aPhoto()],
+            filenames: ['a.jpg', 'e.jpg', 'c.jpg'],
+          }),
+        ],
+        { author: 'alice', base: [earlier] }
+      );
+
+      const result = report.archives[0];
+      expect(result.change).toMatchObject({
+        kind: 'update',
+        from: 'archives/alice/west-yard.r49',
+        removed: 1,
+        renamed: 1,
+        replaced: 1,
+      });
+      expect(codes(result.warnings)).toEqual(['images/removed', 'images/renamed', 'images/replaced']);
+      expect(result.warnings[0].message).toContain('d.jpg');
+      expect(result.warnings[1].message).toContain('b.jpg → e.jpg');
+      expect(result.warnings[2].message).toContain('c.jpg');
+    });
+
+    it('has each of its files refused under path/shape alone: a file is no archive', async () => {
       const zip = await build('archives/alice/west-yard.r49');
       for (const input of [
         { path: 'archives/alice/west-yard.r49/manifest.json', bytes: new TextEncoder().encode('{}') },

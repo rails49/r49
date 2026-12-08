@@ -16,11 +16,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@rails49/r49": "workspace:*"
+    "@rails49/r49": "workspace:*",
+    "jszip": "^3.10.1"
   },
   "devDependencies": {
     "@types/node": "^24.9.2",
-    "jszip": "^3.10.1",
     "typescript": "^5.9.3"
   }
 }

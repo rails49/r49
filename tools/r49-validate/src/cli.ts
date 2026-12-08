@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { readFile, readdir } from 'node:fs/promises';
-import { join, normalize } from 'node:path';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { join, normalize, relative, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readContents, validate, type ArchiveInput, type Contents } from './validate.ts';
 import { checkGuidance, guidanceTable, REFERENCE_WIDTH_PX } from './guidance.ts';
-import { CORPUS_DIRECTORIES, corpusArchives, inCorpus } from './corpus.ts';
+import { CORPUS_DIRECTORIES, archiveOf, corpusArchives, inCorpus } from './corpus.ts';
 import { readerDisagreements, readOutcome, type ReaderOutcome } from './readers.ts';
 import type { ArchiveReport, Change, Report } from './report.ts';
 
@@ -30,14 +30,14 @@ import type { ArchiveReport, Change, Report } from './report.ts';
  */
 
 const USAGE = `
-r49-validate <path>...            validate submitted .r49 files
+r49-validate <path>...            validate submitted .r49 archives, zips or folders
 r49-validate guidance             print the capture-guidance table
 r49-validate guidance --check <path>
                                   check a document's generated block against it
 r49-validate readers --python <report.json> <path>...
                                   compare read.py's outcomes with this package's
 r49-validate list [<path>...]     print the corpus archives, each ending in NUL:
-                                  those in archives/, or those among <path>...
+                                  those in archives/, or those <path>... are in
 
 Options:
   --author <handle>   the pull request author, for the directory-ownership rule
@@ -47,11 +47,23 @@ Options:
   --width <px>        guidance only; reference frame width (default ${REFERENCE_WIDTH_PX})
 `.trim();
 
+/** An archive in the working tree: a zip's bytes, or a folder's files. */
+async function readInput(path: string): Promise<ArchiveInput> {
+  if (!(await stat(path)).isDirectory()) return { path, bytes: await readFile(path) };
+  const files = new Map<string, Uint8Array>();
+  for (const entry of await readdir(path, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = join(entry.parentPath, entry.name);
+    files.set(relative(path, file).split(sep).join('/'), await readFile(file));
+  }
+  return { path, files };
+}
+
 /** Every corpus archive in the working tree. */
 async function corpusPaths(): Promise<string[]> {
   const paths: string[] = [];
   for (const directory of CORPUS_DIRECTORIES) {
-    // Files only: a folder named *.r49 is judged by the files inside it.
+    // Files only: a folder named *.r49 is named for the files inside it.
     const entries = await readdir(directory, { recursive: true, withFileTypes: true });
     paths.push(...entries.filter(e => e.isFile()).map(e => join(e.parentPath, e.name)));
   }
@@ -64,7 +76,7 @@ async function corpusBeside(submitted: readonly string[]): Promise<Contents[]> {
   const corpus: Contents[] = [];
   for (const path of await corpusPaths()) {
     if (skip.has(path)) continue;
-    const contents = await readContents({ path, bytes: await readFile(path) });
+    const contents = await readContents(await readInput(path));
     if (contents) corpus.push(contents);
   }
   return corpus;
@@ -75,12 +87,17 @@ async function corpusAt(ref: string): Promise<Contents[]> {
   const listing = execFileSync('git', [
     'ls-tree', '-r', '-z', '--name-only', ref, '--', ...CORPUS_DIRECTORIES,
   ]).toString('utf8');
+  const files = listing.split('\0').filter(p => p !== '');
+  const blob = (path: string) =>
+    execFileSync('git', ['cat-file', 'blob', `${ref}:${path}`], { maxBuffer: 1 << 30 });
   const corpus: Contents[] = [];
-  for (const path of corpusArchives(listing.split('\0').filter(p => p !== ''))) {
-    const bytes = execFileSync('git', ['cat-file', 'blob', `${ref}:${path}`], {
-      maxBuffer: 1 << 30,
-    });
-    const contents = await readContents({ path, bytes });
+  for (const path of corpusArchives(files)) {
+    const inside = files.filter(f => f.startsWith(`${path}/`));
+    const input: ArchiveInput =
+      inside.length === 0
+        ? { path, bytes: blob(path) }
+        : { path, files: new Map(inside.map(f => [f.slice(path.length + 1), blob(f)])) };
+    const contents = await readContents(input);
     if (contents) corpus.push(contents);
   }
   return corpus;
@@ -191,7 +208,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const python = JSON.parse(await readFile(values.python, 'utf8')) as ReaderOutcome[];
     const typescript: ReaderOutcome[] = [];
     for (const path of positionals) {
-      typescript.push(await readOutcome({ path, bytes: await readFile(path) }));
+      typescript.push(await readOutcome(await readInput(path)));
     }
 
     const disagreements = readerDisagreements(typescript, python);
@@ -220,16 +237,17 @@ async function main(argv: readonly string[]): Promise<number> {
 
   // Only archives/ is the corpus. Anything else, such as the
   // conformance cases, is not a submission and is not judged as one.
-  // Normalised, so `./archives/...` is the same path the corpus listing gives.
-  const paths = positionals.filter(inCorpus).map(normalize);
+  // Normalised, so `./archives/...` is the same path the corpus listing gives,
+  // and a file inside a folder archive names that archive.
+  const paths = [
+    ...new Set(positionals.filter(inCorpus).map(p => archiveOf(normalize(p).replace(/\/+$/, '')))),
+  ];
   for (const path of positionals.filter(p => !inCorpus(p))) {
     process.stderr.write(`skipped ${path}: not under archives/\n`);
   }
 
   const submitted: ArchiveInput[] = [];
-  for (const path of paths) {
-    submitted.push({ path, bytes: await readFile(path) });
-  }
+  for (const path of paths) submitted.push(await readInput(path));
 
   const report = await validate(submitted, {
     author: values.author ?? null,

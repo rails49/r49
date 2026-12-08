@@ -38,13 +38,13 @@ importers:
       '@rails49/r49':
         specifier: workspace:*
         version: link:../../packages/r49
+      jszip:
+        specifier: ^3.10.1
+        version: 3.10.2
     devDependencies:
       '@types/node':
         specifier: ^24.9.2
         version: 24.19.2
-      jszip:
-        specifier: ^3.10.1
-        version: 3.10.2
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
