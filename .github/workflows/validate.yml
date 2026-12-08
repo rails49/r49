@@ -91,7 +91,7 @@ jobs:
           {
             echo "## Archives"
             echo
-            echo "This pull request changes no \`.r49\` files, so there was nothing to validate."
+            echo "This pull request changes no archive, so there was nothing to validate."
           } >> "$GITHUB_STEP_SUMMARY"
 
       # stdout is the machine rendering and stderr the human one — one code path
