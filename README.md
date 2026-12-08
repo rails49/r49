@@ -45,13 +45,10 @@ every Markdown link goes somewhere.
 
 ## The layout
 
-```
-archives/<your-github-handle>/<slug>.r49/   submissions, each a folder
-  manifest.json
-  <image files>
-```
+Each archive is a folder, `archives/<handle>/<slug>.r49/`.
+[CONTRIBUTING.md](CONTRIBUTING.md#submitting) has the rest of the layout.
 
-The corpus stores every archive as a folder, never as a zip. The **id inside**
+The **id inside**
 an archive is its identity; the path is only where it happens to live. Renaming
 or moving a folder does not make it a different archive. No two
 archives in the corpus share an id, and no photograph is in the corpus twice.

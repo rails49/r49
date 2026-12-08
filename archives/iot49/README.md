@@ -1,8 +1,8 @@
 # Ceiling captures
 
-Three 48 MP captures of an N-scale layout from a camera on the ceiling, taken
-to train the detector at the highest DPT available, then scaled down to the
-recommended DPT, 20.
+Three captures of an N-scale layout from a camera on the ceiling, taken at
+48 MP to train the detector at the highest DPT available, then scaled down to
+the recommended DPT, 20. The images are now about 18 MP.
 
 | Archive | Id | Images | Labels | Width | DPT | Residual |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -13,8 +13,9 @@ recommended DPT, 20.
 All labels are `human`. Every image is labeled complete except `IMG_2918.jpg`
 in `ceiling-2026-10-29b`.
 
-Each capture had more images than its archive holds. Some were removed to
-keep each archive under GitHub's 100 MiB file limit. The ProRAW originals
+Each capture had more images than its archive holds. Some were removed when
+the archives were stored as zips, to keep each zip under GitHub's 100 MiB file
+limit. The ProRAW originals
 (`.DNG`) are not in this repository.
 
 ## Capture
