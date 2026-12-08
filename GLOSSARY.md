@@ -32,7 +32,7 @@ _Avoid_: consumer, classifier
 The archives contributed to `rails49/r49`, which training draws from. See [README](README.md).
 
 **Update**:
-A submission that replaces an archive already in the corpus. It has the same id as that archive; its path may differ.
+A submission with the same id as an archive already in the corpus. It adds images to that archive and changes the labels of images already there. An image the submission leaves out stays in the corpus; removing one takes a request of its own.
 _Avoid_: resubmission, revision
 
 **Corpus rule**:
