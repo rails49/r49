@@ -19,8 +19,8 @@ editing the file.
 
 <!-- CONTRIBUTING.md has the reasoning for each of these. -->
 
-- [ ] The filename is a slug — lowercase, digits, hyphens — and the file is in
-      `archives/<my-github-handle>/`.
+- [ ] The archive is a folder named for a slug — lowercase, digits, hyphens,
+      then `.r49` — in `archives/<my-github-handle>/`.
 - [ ] One camera position per archive. If I moved the camera, that is a separate
       archive.
 - [ ] Every image I marked complete really is complete: no unlabeled car in it.
