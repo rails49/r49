@@ -29,19 +29,21 @@ export type Change =
       readonly kind: 'update';
       /** Where the archive it replaces sits. */
       readonly from: string;
-      readonly added: number;
+      /** Filenames of the images it adds. */
+      readonly added: readonly string[];
       readonly removed: number;
       /** Images with the same bytes under a new filename. */
       readonly renamed: number;
       /** Filenames kept, holding different bytes. */
       readonly replaced: number;
-      /** Kept or renamed images whose labels changed. */
-      readonly relabeled: number;
+      /** Filenames, as submitted, of kept or renamed images whose labels changed. */
+      readonly relabeled: readonly string[];
       /** Kept or renamed images now labeled complete that were not. */
       readonly completed: number;
       /** Kept or renamed images labeled complete before and not now. */
       readonly uncompleted: number;
-      readonly calibration: boolean;
+      /** Whether the calibration, sensors, tracks or scale changed. */
+      readonly layout: boolean;
     };
 
 /** One thing found, blocking or not. */

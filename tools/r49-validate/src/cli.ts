@@ -89,14 +89,14 @@ async function corpusAt(ref: string): Promise<Contents[]> {
 /** What an update changed, in a few words. */
 function changeText(change: Extract<Change, { kind: 'update' }>): string {
   const parts = [
-    change.added > 0 ? `${change.added} added` : '',
+    change.added.length > 0 ? `${change.added.length} added` : '',
     change.removed > 0 ? `${change.removed} removed` : '',
     change.renamed > 0 ? `${change.renamed} renamed` : '',
     change.replaced > 0 ? `${change.replaced} replaced` : '',
-    change.relabeled > 0 ? `${change.relabeled} relabeled` : '',
+    change.relabeled.length > 0 ? `${change.relabeled.length} relabeled` : '',
     change.completed > 0 ? `${change.completed} newly complete` : '',
     change.uncompleted > 0 ? `${change.uncompleted} no longer complete` : '',
-    change.calibration ? 'calibration changed' : '',
+    change.layout ? 'layout changed' : '',
   ].filter(part => part !== '');
   return parts.length === 0 ? 'nothing changed' : parts.join(', ');
 }

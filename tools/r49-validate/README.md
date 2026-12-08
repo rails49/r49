@@ -89,7 +89,8 @@ Warnings, read by the maintainer and blocking nothing: `calibration/dpt` (DPT
 below the recommended DPT, 20), `calibration/unresolved`,
 `calibration/off-reference-plane` and `images/incomplete`. Given `--base`, a
 submission with the id of an archive at that commit is an update: the report's
-`change` counts what it changed, and `archive/id-changed`, `images/removed`,
+`change` names the images it adds and relabels, says whether the layout
+changed, and counts the rest, and `archive/id-changed`, `images/removed`,
 `images/renamed` and `images/replaced` warn.
 
 **A missing `camera_height_mm` is deliberately not one of them.** It would fire
