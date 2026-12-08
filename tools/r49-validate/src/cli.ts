@@ -37,7 +37,8 @@ r49-validate guidance --check <path>
 r49-validate readers --python <report.json> <path>...
                                   compare read.py's outcomes with this package's
 r49-validate list [<path>...]     print the corpus archives, each ending in NUL:
-                                  those in archives/, or those <path>... are in
+                                  those in archives/, or, of those <path>... are
+                                  in, the ones still on disk
 
 Options:
   --author <handle>   the pull request author, for the directory-ownership rule
@@ -68,6 +69,12 @@ async function corpusPaths(): Promise<string[]> {
     paths.push(...entries.filter(e => e.isFile()).map(e => join(e.parentPath, e.name)));
   }
   return corpusArchives(paths);
+}
+
+/** The paths among `paths` that exist in the working tree. */
+async function onDisk(paths: readonly string[]): Promise<string[]> {
+  const found = await Promise.all(paths.map(p => stat(p).then(() => true, () => false)));
+  return paths.filter((_, i) => found[i]);
 }
 
 /** The corpus in the working tree, without the submitted paths. */
@@ -165,7 +172,10 @@ function humanReport(report: Report): string {
 
 async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === 'list') {
-    const paths = argv.length > 1 ? corpusArchives(argv.slice(1)) : await corpusPaths();
+    // A path given may be a deleted file: it names its archive only while the
+    // archive is still on disk.
+    const paths =
+      argv.length > 1 ? await onDisk(corpusArchives(argv.slice(1))) : await corpusPaths();
     for (const path of paths) process.stdout.write(`${path}\0`);
     return 0;
   }
