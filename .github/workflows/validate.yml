@@ -67,8 +67,9 @@ jobs:
       # the validator intact in order to be rejected by name, rather than
       # arriving as two paths that do not exist.
       #
-      # Only the corpus, as `r49-validate list` names it. The cases under
-      # conformance/ break format rules on purpose and are not submissions.
+      # Only the corpus, as `r49-validate list` names it: a changed file inside
+      # a folder archive names that folder. The cases under conformance/ break
+      # format rules on purpose and are not submissions.
       - name: Find the archives this pull request changes
         id: changed
         env:
