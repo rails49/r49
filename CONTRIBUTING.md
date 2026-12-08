@@ -51,13 +51,12 @@ shots invalidates all three at once. Vary the lighting and the rolling stock
 *within* an archive; a new camera position is a new archive. This is the easiest
 way to ruin an otherwise excellent submission.
 
-**Car-free frames matter only for track that is never clear.** Any image you
-mark complete is already a *verified* statement about what background looks
-like: every area without a label is background a person has checked. So an
-archive in which every stretch of track is free of cars in at least one complete
-image gains nothing from a car-free frame. Where some track has a car on it in
-every complete image, clear it, shoot a frame, mark it complete, and label
-nothing.
+**Car-free images matter only for track that has a car on it in every complete
+image.** Any image you mark complete is already a *verified* statement about
+what background looks like: everything unlabeled in it is background a person
+has checked ([FORMAT § Reader requirements](FORMAT.md#reader-requirements)).
+Where some track has a car on it in every complete image, clear the track, shoot
+an image, mark it complete, and label nothing.
 
 **Image count is a target, not a floor.** A couple of dozen frames across varied
 conditions is a good archive. There is no minimum, and a six-image archive of an
