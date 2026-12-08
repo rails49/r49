@@ -25,5 +25,5 @@ editing the file.
       archive.
 - [ ] Every image I marked complete really is complete: no unlabeled car in it.
 - [ ] I reviewed every proposed label rather than accepting them unread.
-- [ ] I included some car-free frames, marked complete. *(Optional, and the most
-      useful thing in the list.)*
+- [ ] Track that has a car on it in every complete image also appears in a
+      car-free frame, marked complete. *(Optional.)*
