@@ -31,9 +31,10 @@ export class MergeRefused extends Error {
  * it as the merged archive.
  *
  * - An image with a filename the corpus does not hold is added, with its bytes.
- * - An image with the same filename and bytes takes the submission's labels and
- *   `labeled_complete`; it is reported under `labelsChanged` when they differ,
- *   and under `unchanged` when they do not.
+ * - An image with the same filename and bytes takes the submission's whole
+ *   manifest entry, checked points included. It is reported under
+ *   `labelsChanged` when its labels or `labeled_complete` differ, and under
+ *   `unchanged` when they do not.
  * - An image with the same filename and other bytes is refused.
  * - An image the submission leaves out stays, with its labels.
  * - The id, camera and layout come from the submission. `layoutChanged` says
