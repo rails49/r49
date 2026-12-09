@@ -76,12 +76,7 @@ groups = r49.placements(fitted)            # {(archive, filename): placement id}
 ```
 
 `placements` gives every labeled-complete image a placement id, an `int`; other
-images are left out. Two images share a placement when every car in each has a
-car in the other whose span midpoint lies within `PLACEMENT_G` (3) times the
-DPT. An image that shares a placement with one image of a placement belongs to
-it. Images of two archives are compared through the homography fitted to the
-reference points with the same layout position in both; two archives with fewer
-than four such points share no placement.
+images are left out. Its docstring states when two images share a placement.
 
 ## Build and test
 

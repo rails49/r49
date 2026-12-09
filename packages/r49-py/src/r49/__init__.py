@@ -46,7 +46,7 @@ from .manifest import (
     WorldPoint,
     parse_manifest,
 )
-from .placement import PLACEMENT_G, placements
+from .placement import placements
 from .vocabulary import (
     VocabularyNode,
     is_known_class,
@@ -57,7 +57,6 @@ from .vocabulary import (
 __all__ = [
     "FORMAT_RULES",
     "MANIFEST_VERSION",
-    "PLACEMENT_G",
     "VALID_SCALES",
     "Calibration",
     "CalibrationFit",

@@ -21,6 +21,10 @@ def placements(archives: Sequence[tuple[str, Manifest, float]]) -> dict[tuple[st
     """A placement id for each labeled-complete image, by archive name and image
     filename. ``archives`` holds each archive's name, manifest and DPT.
 
+    Two images share a placement when every car in each has a car in the other
+    whose span midpoint lies within ``PLACEMENT_G`` times the DPT. An image that
+    shares a placement with one image of a placement belongs to it.
+
     Pixel coordinates of two archives are compared through the homography their
     shared calibration points give; archives with fewer than four shared points
     share no placement."""
