@@ -58,6 +58,8 @@ export const CORPUS_RULES = [
   'archive/id-collision',
   /** Two images in the corpus have the same bytes. */
   'images/duplicate',
+  /** A checked point lies outside its image. */
+  'images/checked',
   /** A label is `proposed` in an image not labeled complete — model output nobody confirmed. */
   'labels/provenance',
   /** A label's class is not in the vocabulary. */

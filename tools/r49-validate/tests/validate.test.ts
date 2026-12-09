@@ -31,6 +31,8 @@ interface Build {
   /** The layout's tracks; left out of the manifest when not given. */
   tracks?: unknown[];
   labels?: Record<string, unknown>[];
+  /** The first image's checked points; left out of the manifest when not given. */
+  checked?: { x: number; y: number }[];
   complete?: boolean;
   images?: number;
   /** The bytes of each image, in order; their count overrides `images`. */
@@ -50,6 +52,7 @@ async function zipped(path: string, opts: Build = {}): Promise<{ path: string; b
     filename: filename(i),
     labeled_complete: opts.complete ?? true,
     labels: i === 0 ? (opts.labels ?? []) : [],
+    ...(i === 0 && opts.checked && { checked: opts.checked }),
   }));
 
   // Typed `unknown` on the way in: several tests build labels the schema
@@ -234,6 +237,25 @@ describe('validate', () => {
       // Assisted labeling must survive the corpus, or rails49/occupancy#13's
       // payoff dies here.
       expect(corrected.errors).toEqual([]);
+    });
+
+    it('blocks a checked point outside its image, and accepts one on its edge', async () => {
+      const outside = await reportFor(
+        await folder('archives/alice/west-yard.r49', {
+          checked: [{ x: 10, y: 20 }, { x: 1920.5, y: 20 }, { x: 10, y: -1 }],
+        })
+      );
+      expect(codes(outside.errors)).toEqual(['images/checked', 'images/checked']);
+      expect(outside.errors[0].message).toContain('img_0.jpg');
+      expect(outside.errors[0].message).toContain('(1920.5, 20)');
+      expect(outside.errors[1].message).toContain('(10, -1)');
+
+      const edge = await reportFor(
+        await folder('archives/alice/west-yard.r49', {
+          checked: [{ x: 0, y: 0 }, { x: 1920, y: 1080 }],
+        })
+      );
+      expect(edge.errors).toEqual([]);
     });
 
     it('blocks a class outside the vocabulary, segment by segment', async () => {
