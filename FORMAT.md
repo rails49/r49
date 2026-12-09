@@ -428,6 +428,15 @@ A submission under `archives/<handle>/` is refused, with the id shown, unless:
 | `path/slug` | The folder name is lowercase letters, digits and single hyphens, then `.r49`. |
 | `path/owner` | `<handle>` is the GitHub handle of whoever submits it. |
 
+The corpus has one **held-out list**, `archives/held-out.txt`: the images no
+model of the project trains on. It is UTF-8 text with one entry per line, each
+`<archive id>/<filename>`, and ends with a newline. It has no comments and no
+blank lines. It is refused unless:
+
+| Rule id | Rule |
+| :--- | :--- |
+| `held-out/image` | Every entry names an image of an archive in the corpus. The image need not be labeled complete. |
+
 ### Warnings
 
 A warning is reported and never refuses a submission.

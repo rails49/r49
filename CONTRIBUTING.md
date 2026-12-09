@@ -119,6 +119,19 @@ contents of its folder, then unpack the new save into it. Keep its id and its im
 an image by archive id and filename, and CI warns when an update removes or
 renames one.
 
+### The held-out list
+
+[`archives/held-out.txt`](archives/held-out.txt) names the images no model of
+the project trains on, one `<archive id>/<filename>` per line. CI refuses an
+entry that names no image in the corpus.
+
+- When you add an archive, name about one of its placements in five on the
+  list, in the same pull request: every image of each placement you choose. A
+  placement is where the cars stand; images with the same placement differ only
+  in light.
+- Never remove an entry.
+- Never add an image that is already in the corpus.
+
 ### From a box
 
 If you run the occupancy service on a box, `r49-pull` sends its archive. Run it

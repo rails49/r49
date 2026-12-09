@@ -31,6 +31,10 @@ _Avoid_: consumer, classifier
 **Corpus**:
 The archives contributed to `rails49/r49`, which training draws from. See [README](README.md).
 
+**Held-out list**:
+The corpus's list of images that no model of the project trains on, `archives/held-out.txt`. An entry is `<archive id>/<filename>`. See [FORMAT § Corpus rules](FORMAT.md#corpus-rules).
+_Avoid_: test set, held-out set
+
 **Update**:
 A submission with the same id as an archive already in the corpus. It adds images to that archive and changes the labels of images already there. An image the submission leaves out stays in the corpus; removing one takes a request of its own.
 _Avoid_: resubmission, revision
