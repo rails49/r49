@@ -32,7 +32,7 @@ _Avoid_: consumer, classifier
 The archives contributed to `rails49/r49`, which training draws from. See [README](README.md).
 
 **Held-out list**:
-The corpus's list of images that no model of the project trains on, `archives/held-out.txt`. An entry is `<archive id>/<filename>`. See [FORMAT § Corpus rules](FORMAT.md#corpus-rules).
+The corpus's list of images that no model of the project trains on, `archives/held-out.txt`. See [FORMAT § Corpus rules](FORMAT.md#corpus-rules).
 _Avoid_: test set, held-out set
 
 **Update**:
