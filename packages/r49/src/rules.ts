@@ -64,6 +64,8 @@ export const CORPUS_RULES = [
   'labels/provenance',
   /** A label's class is not in the vocabulary. */
   'labels/class',
+  /** An entry of the held-out list names no image of an archive in the corpus. */
+  'held-out/image',
 ] as const;
 
 /** Every rule id, format and corpus — the closed set a refusal may name. */
