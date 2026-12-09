@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { expect } from '../../../scripts/test/expect.ts';
 import { R49Archive, R49Error, RULES, FORMAT_RULES, CORPUS_RULES, type ManifestData } from '../src/index.ts';
 
@@ -31,6 +33,13 @@ describe('the rule set', () => {
   it('is closed: every rule is either a format rule or a corpus rule, never both', () => {
     expect([...RULES].sort()).toEqual([...FORMAT_RULES, ...CORPUS_RULES].sort());
     expect(new Set(RULES).size).toBe(RULES.length);
+  });
+
+  it('holds every rule id FORMAT.md § Corpus rules refuses on', () => {
+    const format = readFileSync(fileURLToPath(new URL('../../../FORMAT.md', import.meta.url)), 'utf8');
+    const blocking = format.slice(format.indexOf('### Blocking'), format.indexOf('### Warnings'));
+    const ids = [...blocking.matchAll(/^\| `([^`]+)` \|/gm)].map(m => m[1]);
+    expect(ids.sort()).toEqual([...CORPUS_RULES].sort());
   });
 });
 
