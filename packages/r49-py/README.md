@@ -63,6 +63,26 @@ because it is no verdict on the archive. A URL cannot be listed, so `entries()` 
 
 A car label's `class` is `class_` in Python; the manifest key stays `class`.
 
+## Placements
+
+Images whose cars stand in the same places share a placement. They differ only
+in light, and across archives also in pose. A split of the corpus into training
+and held-out images keeps each placement on one side, so that no held-out image
+has a twin in training.
+
+```python
+fitted = [(m.id, m, r49.calibration_fit(m).dpt) for m in manifests]   # each DPT not None
+groups = r49.placements(fitted)            # {(archive, filename): placement id}
+```
+
+`placements` gives every labeled-complete image a placement id, an `int`; other
+images are left out. Two images share a placement when every car in each has a
+car in the other whose span midpoint lies within `PLACEMENT_G` (3) times the
+DPT. An image that shares a placement with one image of a placement belongs to
+it. Images of two archives are compared through the homography fitted to the
+reference points with the same layout position in both; two archives with fewer
+than four such points share no placement.
+
 ## Build and test
 
 Managed with [uv](https://docs.astral.sh/uv/):

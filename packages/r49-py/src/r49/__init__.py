@@ -46,6 +46,7 @@ from .manifest import (
     WorldPoint,
     parse_manifest,
 )
+from .placement import PLACEMENT_G, placements
 from .vocabulary import (
     VocabularyNode,
     is_known_class,
@@ -56,6 +57,7 @@ from .vocabulary import (
 __all__ = [
     "FORMAT_RULES",
     "MANIFEST_VERSION",
+    "PLACEMENT_G",
     "VALID_SCALES",
     "Calibration",
     "CalibrationFit",
@@ -91,6 +93,7 @@ __all__ = [
     "load",
     "nearest_on_track",
     "parse_manifest",
+    "placements",
     "point_at",
     "segment",
     "vocabulary_subtypes",
