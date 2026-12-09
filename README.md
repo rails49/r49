@@ -36,7 +36,9 @@ with FORMAT.md: inputs, and whether each is accepted or refused under which rule
 id, with its DPT and residual. [`packages/r49/`](packages/r49/) is the
 TypeScript reader and writer, `@rails49/r49`, which passes them, and
 [`packages/r49-py/`](packages/r49-py/) the read-only Python reader,
-`rails49-r49`, which passes them too.
+`rails49-r49`, which passes them too. It also gives each labeled-complete
+image its [placement](packages/r49-py/README.md#placements), for splitting the
+corpus.
 [`tools/r49-validate/`](tools/r49-validate/) is the corpus validator CI runs
 on every submission, built on `@rails49/r49`. `./scripts/check.sh` runs
 everything CI does: both packages' tests and conformance runners, a check that

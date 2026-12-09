@@ -52,6 +52,10 @@ _Avoid_: frame (for a stored image; a frame is one picture from the live camera)
 An image whose bytes equal another image's in the corpus.
 _Avoid_: copy, repeat
 
+**Placement**:
+Where the cars stand in an image. Images with the same placement differ only in light, and across archives also in pose. See [`rails49-r49` § Placements](packages/r49-py/README.md#placements).
+_Avoid_: scene, configuration
+
 **Sensor**:
 A point on the layout where occupancy must be reported. See [FORMAT § Sensor](FORMAT.md#sensor).
 _Avoid_: detector, block, marker
