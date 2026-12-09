@@ -49,6 +49,14 @@ archive, validates the folder.
 node tools/r49-validate/dist/cli.js list | xargs -0 node tools/r49-validate/dist/cli.js
 ```
 
+`held-out` checks the held-out list, `archives/held-out.txt`, against the
+corpus on disk: every entry must name an image of a corpus archive
+(`held-out/image`). Exit 1 on a bad entry.
+
+```bash
+node tools/r49-validate/dist/cli.js held-out
+```
+
 `guidance --check` verifies instead of printing: it reads a document, pulls the
 block out from between its `BEGIN GENERATED` / `END GENERATED` markers, and
 compares it to what `guidance` would emit. Exit 1 on drift, 0 when it matches.

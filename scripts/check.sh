@@ -5,7 +5,7 @@
 # tests; the check that every Markdown link goes somewhere; the two packages'
 # one version, and their conformance cases run as installed; the comparison of
 # the two packages over the corpus; and r49-validate itself over
-# CONTRIBUTING.md's capture table and every corpus archive.
+# CONTRIBUTING.md's capture table, every corpus archive and the held-out list.
 # `r49-validate list` names the corpus.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -62,8 +62,9 @@ if [ ${#corpus[@]} -gt 0 ]; then
   "${validate[@]}" readers --python "$python" "${corpus[@]}"
 fi
 
-# The validator: the capture table, then the corpus.
+# The validator: the capture table, then the corpus, then the held-out list.
 "${validate[@]}" guidance --check CONTRIBUTING.md
 if [ ${#corpus[@]} -gt 0 ]; then
   "${validate[@]}" -- "${corpus[@]}" >/dev/null
 fi
+"${validate[@]}" held-out

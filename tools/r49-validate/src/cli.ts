@@ -6,6 +6,7 @@ import { readContents, validate, type ArchiveInput, type Contents } from './vali
 import { checkGuidance, guidanceTable, REFERENCE_WIDTH_PX } from './guidance.ts';
 import { CORPUS_DIRECTORIES, archiveOf, corpusArchives, inCorpus } from './corpus.ts';
 import { readerDisagreements, readOutcome, type ReaderOutcome } from './readers.ts';
+import { HELD_OUT_LIST, checkHeldOut } from './held-out.ts';
 import type { ArchiveReport, Change, Report } from './report.ts';
 
 /**
@@ -36,6 +37,7 @@ r49-validate guidance --check <path>
                                   check a document's generated block against it
 r49-validate readers --python <report.json> <path>...
                                   compare read.py's outcomes with this package's
+r49-validate held-out             check ${HELD_OUT_LIST} against the corpus
 r49-validate list [<path>...]     print the corpus archives, each ending in NUL:
                                   those in archives/, or, of those <path>... are
                                   in, the ones still on disk
@@ -202,6 +204,13 @@ async function main(argv: readonly string[]): Promise<number> {
 
     process.stdout.write(guidanceTable(width) + '\n');
     return 0;
+  }
+
+  if (argv[0] === 'held-out') {
+    const findings = checkHeldOut(await readFile(HELD_OUT_LIST, 'utf8'), await corpusBeside([]));
+    for (const finding of findings) process.stderr.write(`❌ ${finding.message}\n`);
+    process.stderr.write(`${HELD_OUT_LIST}: ${findings.length} blocking error(s).\n`);
+    return findings.length === 0 ? 0 : 1;
   }
 
   if (argv[0] === 'readers') {
