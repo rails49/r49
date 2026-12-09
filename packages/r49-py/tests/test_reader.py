@@ -119,6 +119,13 @@ class TestLoad:
             r49.Click(x=4, y=-0.5),
         ]
 
+    def test_reads_checked_points_in_order(self) -> None:
+        checked = [{"x": 2, "y": 1.5}, {"x": 0, "y": 0}]
+        images = [{"filename": "a.jpg", "checked": checked}, {"filename": "b.jpg"}]
+        a, b = manifest(images=images).images
+        assert a.checked == [r49.Point(x=2, y=1.5), r49.Point(x=0, y=0)]
+        assert b.checked == []
+
     def test_names_the_rule_when_refusing(self) -> None:
         with pytest.raises(r49.R49Error) as refused:
             r49.load(zipped({"manifest.json": b"{}", "stray.txt": b""}))

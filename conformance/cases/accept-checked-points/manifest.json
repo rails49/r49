@@ -1,0 +1,48 @@
+{
+  "version": 4,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "HO"
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": true,
+      "labels": [
+        {
+          "id": "car-1",
+          "class": "stock",
+          "p0": {
+            "x": 100,
+            "y": 200
+          },
+          "p1": {
+            "x": 300,
+            "y": 210
+          },
+          "provenance": "human"
+        }
+      ],
+      "checked": [
+        {
+          "x": 200,
+          "y": 205
+        },
+        {
+          "x": 1500.5,
+          "y": 900.25
+        }
+      ]
+    },
+    {
+      "filename": "b.jpg",
+      "checked": []
+    }
+  ]
+}

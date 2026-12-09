@@ -214,6 +214,9 @@ class Image(_Strict):
     filename: str
     labeled_complete: bool = False
     labels: list[CarLabel] = []
+    checked: list[Point] = []
+    """Checked points: where a person asserted, after a model disagreed, that the
+    labels are right."""
 
     @field_validator("filename")
     @classmethod

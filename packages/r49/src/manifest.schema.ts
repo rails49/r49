@@ -482,6 +482,11 @@ const ImageSchema = z
      */
     labeled_complete: z.boolean().default(false),
     labels: z.array(CarLabelSchema).refine(labelIds.check, labelIds.options).default([]),
+    /**
+     * Checked points: where a person asserted, after a model disagreed, that
+     * the labels are right. Undefined when the archive has none.
+     */
+    checked: z.array(PointSchema).optional(),
   })
   .strict();
 
