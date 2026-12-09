@@ -142,5 +142,8 @@ _Avoid_: taxonomy, label set
 **Provenance**:
 How a car label came to exist: `human`, `proposed` (a model's, accepted as is) or `corrected` (a model's, then edited). See [FORMAT § Car label](FORMAT.md#car-label).
 
+**Checked point**:
+A point in an image where a person has asserted, after a model disagreed, that the labels are right. See [FORMAT § Image](FORMAT.md#image).
+
 **Labeled complete**:
 A person's assertion that no car in an image is unlabeled. See [FORMAT § Image](FORMAT.md#image).

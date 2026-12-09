@@ -1,0 +1,5 @@
+{
+  "description": "A checked point with no y.",
+  "result": "reject",
+  "rule": "manifest/schema"
+}

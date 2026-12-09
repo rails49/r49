@@ -169,6 +169,19 @@ describe('R49Archive', () => {
       expect('tracks' in untraced.getManifest().layout).toBe(false);
     });
 
+    it('preserves checked points, and writes none where there were none', async () => {
+      const checked = [{ x: 200, y: 205 }, { x: 1500.5, y: 900.25 }];
+      const loaded = await roundTrip(manifest({
+        images: [
+          { filename: 'a.jpg', labeled_complete: true, labels: [car()], checked },
+          { filename: 'b.jpg', labels: [] },
+        ],
+      }));
+      const [a, b] = loaded.getManifest().images;
+      expect(a.checked).toEqual(checked);
+      expect('checked' in b).toBe(false);
+    });
+
     it('preserves layout metadata and camera resolution', async () => {
       const loaded = await roundTrip(manifest({
         layout: {

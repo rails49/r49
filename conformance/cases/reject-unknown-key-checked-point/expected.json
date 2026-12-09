@@ -1,0 +1,5 @@
+{
+  "description": "A checked point with a key the format does not define.",
+  "result": "reject",
+  "rule": "manifest/unknown-key"
+}

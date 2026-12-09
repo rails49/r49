@@ -81,7 +81,8 @@ shares them.
         { "id": "…", "class": "stock.loco.steam",
           "p0": { "x": 0, "y": 0 }, "p1": { "x": 0, "y": 0 },
           "provenance": "corrected", "proposed_by": "v1.0.0" }
-      ]
+      ],
+      "checked": [ { "x": 0, "y": 0 } ]                   // optional, reads as []
     }
   ]
 }
@@ -212,6 +213,7 @@ into (−π, π] as `wrapAngle`; `rails49-r49` names them `segment`, `point_at`,
 | `filename` | string | The image's path in the archive, from its root. It does not start with `/` and no segment of it is empty, `.` or `..`; `frame..jpg` is valid. |
 | `labeled_complete` | boolean | Labeled complete: a person's assertion that no car in this image is unlabeled. An image marked complete with no labels is a valid all-background sample. Absent reads as `false`; nothing but a person sets it. |
 | `labels` | array of car label | The cars in this image. |
+| `checked` | array of `{ x, y }`, numbers, optional | Checked points: each a point in image pixels where a person asserted, after a model disagreed, that the labels are right. Absent reads as `[]`. |
 
 The order of `images` is part of the archive, and a writer keeps it.
 

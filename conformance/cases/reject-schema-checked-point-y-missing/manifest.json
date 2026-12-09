@@ -1,0 +1,23 @@
+{
+  "version": 4,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "HO"
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "images": [
+    {
+      "filename": "a.jpg",
+      "checked": [
+        {
+          "x": 200
+        }
+      ]
+    }
+  ]
+}
