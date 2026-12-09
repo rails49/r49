@@ -142,6 +142,22 @@ function checkImages(archive: R49Archive): Finding[] {
   }));
 }
 
+/** `images/checked`: every checked point lies inside its image. */
+function checkCheckedPoints(archive: R49Archive): Finding[] {
+  const { camera, images } = archive.getManifest();
+  const { width, height } = camera.resolution;
+  return images.flatMap(image =>
+    (image.checked ?? [])
+      .filter(({ x, y }) => x < 0 || x > width || y < 0 || y > height)
+      .map(({ x, y }) => ({
+        code: 'images/checked',
+        message:
+          `${image.filename}: the checked point (${x}, ${y}) lies outside the image, which is ` +
+          `${width} × ${height} pixels. Remove the point, or set it again where the labels were checked.`,
+      }))
+  );
+}
+
 /** `labels/provenance` and `labels/class` — what a label may claim, and what it may be called. */
 function checkLabels(archive: R49Archive): Finding[] {
   const findings: Finding[] = [];
@@ -464,6 +480,7 @@ export async function validate(
       ...checkPath(input.path, author),
       ...('bytes' in input ? refuseZipInCorpus(input.path) : []),
       ...checkImages(archive),
+      ...checkCheckedPoints(archive),
       ...checkLabels(archive),
     ];
     const warnings = qualityWarnings(archive, f);
