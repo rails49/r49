@@ -1,7 +1,7 @@
 [project]
 name = "r49-submit"
 version = "0.0.0"
-description = "Bring a box's labeled-complete images into a clone of r49"
+description = "Submit a box's labeled-complete images and review fixes to r49"
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = ["rails49-r49"]
