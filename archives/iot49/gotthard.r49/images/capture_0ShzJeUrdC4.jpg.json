@@ -1,0 +1,557 @@
+{
+  "labeled_complete": true,
+  "labels": [
+    {
+      "id": "0d82c35a63ac4308b098523d7ddaf4af",
+      "class": "stock",
+      "p0": {
+        "x": 2447,
+        "y": 1466.4
+      },
+      "p1": {
+        "x": 2440.8,
+        "y": 1150.1
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "356131352d6c43e6be6618d901e96142",
+      "class": "stock",
+      "p0": {
+        "x": 3538.1,
+        "y": 173.1
+      },
+      "p1": {
+        "x": 3280.3,
+        "y": 162.9
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "e49f62dc468e4735a828e400720c827a",
+      "class": "stock",
+      "p0": {
+        "x": 1706.4,
+        "y": 1587.5
+      },
+      "p1": {
+        "x": 1614.6,
+        "y": 1510.2
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "36742411e520484589cb2f245ff3adb9",
+      "class": "stock",
+      "p0": {
+        "x": 1559,
+        "y": 768
+      },
+      "p1": {
+        "x": 1355.2,
+        "y": 642
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "44d766cc453d4f92a279aa539673cc02",
+      "class": "stock",
+      "p0": {
+        "x": 2440.8,
+        "y": 1150.1
+      },
+      "p1": {
+        "x": 2596,
+        "y": 874.8
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "195163499a6f4319b5345a87281e68fc",
+      "class": "stock",
+      "p0": {
+        "x": 3280.3,
+        "y": 162.9
+      },
+      "p1": {
+        "x": 3045.5,
+        "y": 153.6
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "e560a19ac8cc4d7dac5cefc7452632c9",
+      "class": "stock",
+      "p0": {
+        "x": 1524.3,
+        "y": 1434.2
+      },
+      "p1": {
+        "x": 1442.4,
+        "y": 1365.3
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "05bccc00167d41e2b07f26f4e0d6c9d6",
+      "class": "stock",
+      "p0": {
+        "x": 3045.5,
+        "y": 153.6
+      },
+      "p1": {
+        "x": 2920.6,
+        "y": 148.6
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "5eb7558420d141569e660dd251d9cadc",
+      "class": "stock",
+      "p0": {
+        "x": 2920.6,
+        "y": 148.6
+      },
+      "p1": {
+        "x": 2687.7,
+        "y": 141
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "f673573b3de24324b058aec425f08736",
+      "class": "stock",
+      "p0": {
+        "x": 537.5,
+        "y": 1994.3
+      },
+      "p1": {
+        "x": 403.9,
+        "y": 1953.5
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "ff57c40798e5428cad0210e8ac67dbe6",
+      "class": "stock",
+      "p0": {
+        "x": 752.3,
+        "y": 399.3
+      },
+      "p1": {
+        "x": 965.1,
+        "y": 408.3
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "dbcf9bb47aaa4b479d26a1e6d7431051",
+      "class": "stock",
+      "p0": {
+        "x": 403.9,
+        "y": 1953.5
+      },
+      "p1": {
+        "x": 287.3,
+        "y": 1885.9
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "7309c1dea87d491c9db94fd99bfa953e",
+      "class": "stock",
+      "p0": {
+        "x": 965.1,
+        "y": 408.3
+      },
+      "p1": {
+        "x": 1217.9,
+        "y": 419
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "5e7cf2b5b88c4ce0a300e333c4684823",
+      "class": "stock",
+      "p0": {
+        "x": 287.3,
+        "y": 1885.9
+      },
+      "p1": {
+        "x": 188.9,
+        "y": 1793.9
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "a6fefa38d74a465d9c515f34e03cbf48",
+      "class": "stock",
+      "p0": {
+        "x": 186.3,
+        "y": 1790.9
+      },
+      "p1": {
+        "x": 100.4,
+        "y": 1655.3
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "b354631d3be44730be88c824bf696f72",
+      "class": "stock",
+      "p0": {
+        "x": 1218.9,
+        "y": 419.1
+      },
+      "p1": {
+        "x": 1487.6,
+        "y": 430.4
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "a2c95060e16e446292c52936a0741843",
+      "class": "stock",
+      "p0": {
+        "x": 2849.3,
+        "y": 693.1
+      },
+      "p1": {
+        "x": 3140,
+        "y": 642
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "ae2dd14d9fdb4c50907a34dc108d1de7",
+      "class": "stock",
+      "p0": {
+        "x": 100.4,
+        "y": 1655.3
+      },
+      "p1": {
+        "x": 60.4,
+        "y": 1537.1
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "91bd005057724bf78e081ed5b9b472b7",
+      "class": "stock",
+      "p0": {
+        "x": 60.4,
+        "y": 1537.1
+      },
+      "p1": {
+        "x": 45.9,
+        "y": 1413.2
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "b2b88a3418514b77977133119bde1828",
+      "class": "stock",
+      "p0": {
+        "x": 1489.6,
+        "y": 430.5
+      },
+      "p1": {
+        "x": 1759.4,
+        "y": 441.9
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "1d16419c04c64e6eb8917b146aa6cec4",
+      "class": "stock",
+      "p0": {
+        "x": 45.9,
+        "y": 1413.2
+      },
+      "p1": {
+        "x": 57.4,
+        "y": 1288.9
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "f00d82b8cb7246a7bff1226719bb99bd",
+      "class": "stock",
+      "p0": {
+        "x": 57.4,
+        "y": 1288.9
+      },
+      "p1": {
+        "x": 92.4,
+        "y": 1174.4
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "c6b4c11585254e4093d479fe29e81878",
+      "class": "stock",
+      "p0": {
+        "x": 1751.4,
+        "y": 441.6
+      },
+      "p1": {
+        "x": 2021.1,
+        "y": 453
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "e218f45ae1c54a4495e2ea828961a233",
+      "class": "stock",
+      "p0": {
+        "x": 92.4,
+        "y": 1174.4
+      },
+      "p1": {
+        "x": 185.9,
+        "y": 1021.4
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "2745935113aa4b6dbae069ee3777c70f",
+      "class": "stock",
+      "p0": {
+        "x": 2019.1,
+        "y": 452.9
+      },
+      "p1": {
+        "x": 2278.9,
+        "y": 463.9
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "36ba936ba7e84816bf8c1312c40a4529",
+      "class": "stock",
+      "p0": {
+        "x": 185,
+        "y": 1022
+      },
+      "p1": {
+        "x": 338.3,
+        "y": 893.4
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "7c8bdd3169394f709cd695200596957c",
+      "class": "stock",
+      "p0": {
+        "x": 338.3,
+        "y": 893.4
+      },
+      "p1": {
+        "x": 608.1,
+        "y": 809.2
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "69505d00de7648fa91491e2df42dfddc",
+      "class": "stock",
+      "p0": {
+        "x": 2212.1,
+        "y": 247.6
+      },
+      "p1": {
+        "x": 2348,
+        "y": 252.8
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "6812a5da57ac4f6586d28f97a1bf8dfa",
+      "class": "stock",
+      "p0": {
+        "x": 593.2,
+        "y": 810.5
+      },
+      "p1": {
+        "x": 837,
+        "y": 833
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "3744c997ccca4f4ba9670b5c4d09be44",
+      "class": "stock",
+      "p0": {
+        "x": 2348,
+        "y": 252.8
+      },
+      "p1": {
+        "x": 2465.9,
+        "y": 257.3
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "d769c2f67b16435392b21bb834216865",
+      "class": "stock",
+      "p0": {
+        "x": 2465.9,
+        "y": 257.3
+      },
+      "p1": {
+        "x": 2574.8,
+        "y": 261.4
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "ac7d10232ff64cc0a525b68eca217deb",
+      "class": "stock",
+      "p0": {
+        "x": 2575.8,
+        "y": 261.5
+      },
+      "p1": {
+        "x": 2700.8,
+        "y": 266.3
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "8fe0b7ec9aff4c789b4aaadd425e16c8",
+      "class": "stock",
+      "p0": {
+        "x": 2700.8,
+        "y": 266.3
+      },
+      "p1": {
+        "x": 2820.7,
+        "y": 270.8
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "022eef01d1574d3fbcca6ac0ffb78107",
+      "class": "stock",
+      "p0": {
+        "x": 2821.7,
+        "y": 270.9
+      },
+      "p1": {
+        "x": 3055.3,
+        "y": 282.3
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "69dfc036851244529276f46e8caee621",
+      "class": "stock",
+      "p0": {
+        "x": 2456,
+        "y": 1495
+      },
+      "p1": {
+        "x": 2447,
+        "y": 1466.4
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "abb9701976df476cb3b15419463d52a1",
+      "class": "stock",
+      "p0": {
+        "x": 2596,
+        "y": 874.8
+      },
+      "p1": {
+        "x": 2850,
+        "y": 693
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "f6229cec22544c2e81a3fad522dde817",
+      "class": "stock",
+      "p0": {
+        "x": 853,
+        "y": 838
+      },
+      "p1": {
+        "x": 1060,
+        "y": 952
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    }
+  ],
+  "checked": [
+    {
+      "x": 3117,
+      "y": 296
+    },
+    {
+      "x": 2067,
+      "y": 1703
+    },
+    {
+      "x": 2658,
+      "y": 201
+    },
+    {
+      "x": 3199,
+      "y": 650
+    },
+    {
+      "x": 3583,
+      "y": 175
+    },
+    {
+      "x": 1238,
+      "y": 1101
+    },
+    {
+      "x": 46,
+      "y": 924
+    },
+    {
+      "x": 597,
+      "y": 2002
+    }
+  ]
+}

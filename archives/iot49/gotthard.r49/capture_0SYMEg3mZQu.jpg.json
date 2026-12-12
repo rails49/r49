@@ -1,0 +1,232 @@
+{
+  "labeled_complete": true,
+  "labels": [
+    {
+      "id": "913aadc1a95f42ae8882b739fdf836f3",
+      "class": "stock",
+      "p0": {
+        "x": 2604,
+        "y": 343
+      },
+      "p1": {
+        "x": 2799,
+        "y": 348.8
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "5f613de28b714159afe5fc7a206cb157",
+      "class": "stock",
+      "p0": {
+        "x": 2576.6,
+        "y": 476.5
+      },
+      "p1": {
+        "x": 2807,
+        "y": 486
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "e5c9010c53744cdcbd1b01d92024a1e8",
+      "class": "stock",
+      "p0": {
+        "x": 2808.4,
+        "y": 486.3
+      },
+      "p1": {
+        "x": 3008.3,
+        "y": 494.8
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "d828bf4f9f014f99acd78bd567652a42",
+      "class": "stock",
+      "p0": {
+        "x": 3006.3,
+        "y": 494.7
+      },
+      "p1": {
+        "x": 3208.9,
+        "y": 514.6
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "68d49a9be446468f878b2e73790b48c5",
+      "class": "stock",
+      "p0": {
+        "x": 3214.8,
+        "y": 516
+      },
+      "p1": {
+        "x": 3360.3,
+        "y": 568.4
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "e79acc1aeddf49bc91c6b3e3049e050b",
+      "class": "stock",
+      "p0": {
+        "x": 618.2,
+        "y": 646.6
+      },
+      "p1": {
+        "x": 291.4,
+        "y": 725.9
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "d9980b7244ca4a90b426b8d54826d607",
+      "class": "stock",
+      "p0": {
+        "x": 291.4,
+        "y": 725.9
+      },
+      "p1": {
+        "x": 38,
+        "y": 933.6
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "be200b5c279d4d9bb78e5b54abdea921",
+      "class": "stock",
+      "p0": {
+        "x": 1190,
+        "y": 957
+      },
+      "p1": {
+        "x": 925,
+        "y": 736
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "36a71834348c41f7a9809b01747e9699",
+      "class": "stock",
+      "p0": {
+        "x": 928,
+        "y": 738
+      },
+      "p1": {
+        "x": 618.2,
+        "y": 646.6
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "70fec2945dcf4a4ab49d8547d8bab139",
+      "class": "stock",
+      "p0": {
+        "x": 38,
+        "y": 933.6
+      },
+      "p1": {
+        "x": 5.2,
+        "y": 977.7
+      },
+      "provenance": "proposed",
+      "proposed_by": "claude-opus-5-5 effort=medium propose-cars 1"
+    },
+    {
+      "id": "0SiBtDqP8me",
+      "class": "stock",
+      "p0": {
+        "x": 1190,
+        "y": 957
+      },
+      "p1": {
+        "x": 1440,
+        "y": 1178
+      },
+      "provenance": "human"
+    }
+  ],
+  "checked": [
+    {
+      "x": 1477,
+      "y": 1211
+    },
+    {
+      "x": 2781,
+      "y": 144
+    },
+    {
+      "x": 2658,
+      "y": 201
+    },
+    {
+      "x": 2067,
+      "y": 1703
+    },
+    {
+      "x": 2529,
+      "y": 474
+    },
+    {
+      "x": 1714,
+      "y": 1232
+    },
+    {
+      "x": 3478,
+      "y": 505
+    },
+    {
+      "x": 3402,
+      "y": 589
+    },
+    {
+      "x": 2437,
+      "y": 1428
+    },
+    {
+      "x": 1217,
+      "y": 2034
+    },
+    {
+      "x": 1409,
+      "y": 675
+    },
+    {
+      "x": 46,
+      "y": 1425
+    },
+    {
+      "x": 1067,
+      "y": 1979
+    },
+    {
+      "x": 3304,
+      "y": 164
+    },
+    {
+      "x": 2506,
+      "y": 990
+    },
+    {
+      "x": 962,
+      "y": 1985
+    },
+    {
+      "x": 2423,
+      "y": 1307
+    },
+    {
+      "x": 3634,
+      "y": 239
+    }
+  ]
+}
