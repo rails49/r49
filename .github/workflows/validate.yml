@@ -62,6 +62,13 @@ jobs:
           pnpm install --frozen-lockfile --filter "@rails49/r49-validate..."
           pnpm --filter "@rails49/r49-validate..." build
 
+      # The held-out list against the corpus, and against the list before this
+      # pull request: a line goes only when its image goes.
+      - name: Check the held-out list
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/r49-validate/dist/cli.js held-out --base "$BASE"
+
       # NUL-delimited, and never split on whitespace. A filename with a space in
       # it is precisely what the slug rule exists to reject — so it has to reach
       # the validator intact in order to be rejected by name, rather than

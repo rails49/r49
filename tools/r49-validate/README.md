@@ -51,10 +51,11 @@ node tools/r49-validate/dist/cli.js list | xargs -0 node tools/r49-validate/dist
 
 `held-out` checks the held-out list, `archives/held-out.txt`, against the
 corpus on disk: every entry must name an image of a corpus archive
-(`held-out/image`). Exit 1 on a bad entry.
+(`held-out/image`). With `--base <ref>`, an entry the list held at that commit
+goes only when its image goes (`held-out/removed`). Exit 1 on a bad entry.
 
 ```bash
-node tools/r49-validate/dist/cli.js held-out
+node tools/r49-validate/dist/cli.js held-out --base origin/main
 ```
 
 `guidance --check` verifies instead of printing: it reads a document, pulls the
@@ -92,10 +93,13 @@ objects with `memoryFiles`. An archive
 breaks (`archive/no-manifest`, `manifest/version`, ...), read off the `R49Error`.
 Every archive that loads is then checked for `images/missing` and
 `images/orphan`, read off `imageMismatches()`. The corpus rules then block on
-`archive/id-collision`, `images/duplicate`, `images/checked`,
-`images/checked-reason`, `labels/provenance`, `labels/class`, `path/shape`,
-`path/slug` and `path/owner`. The first two compare
-each submission with every other archive in `archives/` and with each other.
+`archive/id-collision`, `archive/sensors`, `images/duplicate`,
+`images/shared-reference`, `images/checked`, `images/checked-reason`,
+`labels/provenance`, `labels/class`, `path/shape`, `path/slug` and
+`path/owner`, and, given `--base`, on `images/reference`.
+`archive/id-collision`, `images/duplicate` and `images/shared-reference`
+compare each submission with every other archive in `archives/` and with each
+other.
 
 Warnings, read by the maintainer and blocking nothing: `calibration/dpt` (DPT
 below the recommended DPT, 20), `calibration/unresolved`,

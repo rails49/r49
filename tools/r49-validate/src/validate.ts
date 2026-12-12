@@ -14,6 +14,7 @@ import {
 import { checkPath, insideFolderArchive, scopeOf } from './corpus.ts';
 import { obliquityOf, pointsOffReferencePlane } from './geometry.ts';
 import { RECOMMENDED_DPT } from './guidance.ts';
+import { HELD_OUT_LIST } from './held-out.ts';
 import { isOk, type ArchiveReport, type Change, type Finding, type Report } from './report.ts';
 
 /**
@@ -73,6 +74,8 @@ export interface Contents {
   readonly manifest: ManifestData;
   readonly labeled: readonly Image[];
   readonly images: ReadonlyMap<string, string>;
+  /** Whether the reference image has a label file. */
+  readonly labeledReference: boolean;
 }
 
 async function contentsOf(path: string, archive: R49Archive): Promise<Contents> {
@@ -83,7 +86,8 @@ async function contentsOf(path: string, archive: R49Archive): Promise<Contents> 
     const bytes = await archive.getImage(image.filename);
     if (bytes) images.set(image.filename, createHash('sha256').update(bytes).digest('hex'));
   }
-  return { path, id: manifest.id, manifest, labeled, images };
+  const labeledReference = archive.listEntries().includes(`${manifest.reference}.json`);
+  return { path, id: manifest.id, manifest, labeled, images, labeledReference };
 }
 
 /** The contents of an archive that is not a submission, or `null` for one that will not open. */
@@ -134,6 +138,19 @@ function checkImages(archive: R49Archive): Finding[] {
           `the reference image, an image under images/ or the label file of an image. ` +
           `A stray file is weight the corpus carries in git forever.`,
   }));
+}
+
+/** `archive/sensors`: an archive in the corpus has no sensors file. */
+function checkSensors(archive: R49Archive): Finding[] {
+  if (!archive.listEntries().includes('sensors.json')) return [];
+  return [
+    {
+      code: 'archive/sensors',
+      message:
+        `The archive has a sensors.json. Sensors belong to a layout on a box, and the corpus ` +
+        `holds none. Remove sensors.json from the submission.`,
+    },
+  ];
 }
 
 /** `images/checked`: every checked point lies inside its image. */
@@ -308,7 +325,9 @@ function idCollisions(
 }
 
 /**
- * `images/duplicate` — no two images in the corpus have the same bytes.
+ * `images/duplicate` and `images/shared-reference` — no two images in the
+ * corpus have the same bytes, but two archives may share a reference image.
+ * Of the archives that share one, at most one has its label file.
  *
  * Each submitted image is compared with every other image in the submissions
  * and the rest of the corpus. The version an update replaces is in neither, so
@@ -318,10 +337,17 @@ function duplicateImages(
   submitted: readonly Contents[],
   corpus: readonly Contents[]
 ): Map<string, Finding[]> {
-  const places = new Map<string, string[]>();
+  interface Place {
+    readonly archive: Contents;
+    readonly filename: string;
+  }
+  const isReference = ({ archive, filename }: Place) => archive.manifest.reference === filename;
+  const where = ({ archive, filename }: Place) => `${archive.path}: ${filename}`;
+
+  const places = new Map<string, Place[]>();
   for (const archive of [...submitted, ...corpus]) {
     for (const [filename, hash] of archive.images) {
-      places.set(hash, [...(places.get(hash) ?? []), `${archive.path}: ${filename}`]);
+      places.set(hash, [...(places.get(hash) ?? []), { archive, filename }]);
     }
   }
 
@@ -329,15 +355,31 @@ function duplicateImages(
   for (const archive of submitted) {
     const findings: Finding[] = [];
     for (const [filename, hash] of archive.images) {
-      const here = `${archive.path}: ${filename}`;
-      const elsewhere = places.get(hash)!.filter(place => place !== here);
-      if (elsewhere.length === 0) continue;
-      findings.push({
-        code: 'images/duplicate',
-        message:
-          `${filename} has the same bytes as ${elsewhere.join(', ')}. A photograph is in the ` +
-          `corpus once: keep one copy and remove the others.`,
-      });
+      const here: Place = { archive, filename };
+      const others = places.get(hash)!.filter(p => !(p.archive === archive && p.filename === filename));
+      const shared = isReference(here)
+        ? others.filter(p => p.archive !== archive && isReference(p))
+        : [];
+      const elsewhere = others.filter(p => !shared.includes(p));
+      if (elsewhere.length > 0) {
+        findings.push({
+          code: 'images/duplicate',
+          message:
+            `${filename} has the same bytes as ${elsewhere.map(where).join(', ')}. A photograph is in the ` +
+            `corpus once: keep one copy and remove the others.`,
+        });
+      }
+      const labeled = shared.filter(p => p.archive.labeledReference);
+      if (archive.labeledReference && labeled.length > 0) {
+        findings.push({
+          code: 'images/shared-reference',
+          message:
+            `The reference image ${filename} is also the reference image of ` +
+            `${labeled.map(p => p.archive.path).join(', ')}, which has its label file. ` +
+            `Of the archives that share a reference image, one has its label file: remove ` +
+            `${filename}.json from this archive.`,
+        });
+      }
     }
     if (findings.length > 0) byPath.set(archive.path, findings);
   }
@@ -351,14 +393,14 @@ const BROKEN_REFERENCE =
   'no longer finds it.';
 
 /**
- * How a submission relates to the corpus before it, and the warnings that
- * follow: `archive/id-changed`, `images/removed`, `images/renamed` and
- * `images/replaced`.
+ * How a submission relates to the corpus before it, the error
+ * `images/reference`, and the warnings `archive/id-changed`, `images/removed`,
+ * `images/renamed` and `images/replaced`.
  */
 function compareWithBase(
   submitted: Contents,
   base: readonly Contents[]
-): { change: Change; warnings: Finding[] } {
+): { change: Change; errors: Finding[]; warnings: Finding[] } {
   const sameId = base.filter(b => b.id === submitted.id);
   const earlier = sameId.find(b => b.path === submitted.path) ?? sameId[0];
 
@@ -374,7 +416,20 @@ function compareWithBase(
           `meant to update that archive, keep its id.`,
       });
     }
-    return { change: { kind: 'new' }, warnings };
+    return { change: { kind: 'new' }, errors: [], warnings };
+  }
+
+  const errors: Finding[] = [];
+  const reference = submitted.manifest.reference;
+  const earlierReference = earlier.manifest.reference;
+  if (submitted.images.get(reference) !== earlier.images.get(earlierReference)) {
+    errors.push({
+      code: 'images/reference',
+      message:
+        `The reference image ${reference} has other bytes than ${earlierReference}, the ` +
+        `reference image the corpus holds for ${submitted.id}. The id names one reference ` +
+        `image: keep that one, or give the archive a new id.`,
+    });
   }
 
   const before = new Map(earlier.labeled.map(img => [img.filename, img]));
@@ -410,7 +465,9 @@ function compareWithBase(
   if (removed.length > 0) {
     warnings.push({
       code: 'images/removed',
-      message: `This update removes ${removed.join(', ')}. ${BROKEN_REFERENCE}`,
+      message:
+        `This update removes ${removed.join(', ')}. An image's line in ${HELD_OUT_LIST}, ` +
+        `if it has one, goes in the same change.`,
     });
   }
   if (renamed.length > 0) {
@@ -440,7 +497,7 @@ function compareWithBase(
     uncompleted: kept.filter(([a, b]) => a.labeled_complete && !b.labeled_complete).length,
     layout: layoutChanged(earlier.manifest.layout, submitted.manifest.layout),
   };
-  return { change, warnings };
+  return { change, errors, warnings };
 }
 
 /**
@@ -518,6 +575,7 @@ export async function validate(
     const errors: Finding[] = [
       ...checkPath(input.path, author),
       ...checkImages(archive),
+      ...checkSensors(archive),
       ...checkCheckedPoints(archive),
       ...checkCheckedReasons(archive),
       ...checkLabels(archive),
@@ -529,6 +587,7 @@ export async function validate(
     if (base !== null) {
       const compared = compareWithBase(contents, base);
       change = compared.change;
+      errors.push(...compared.errors);
       warnings.push(...compared.warnings);
     }
 

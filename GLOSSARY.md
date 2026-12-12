@@ -47,7 +47,7 @@ The corpus's list of images that no model of the project trains on, `archives/he
 _Avoid_: test set, held-out set
 
 **Update**:
-A submission with the same id as an archive already in the corpus. It adds images to that archive and changes the labels of images already there. An image the submission leaves out stays in the corpus; removing one takes a request of its own.
+A submission with the same id as an archive already in the corpus. It adds images to that archive, changes the labels of images already there, and can remove an image, whose line in the held-out list goes in the same change. An image the submission leaves out stays in the corpus; removing one is deleting its files.
 _Avoid_: resubmission, revision
 
 **Corpus rule**:

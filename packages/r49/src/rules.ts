@@ -52,8 +52,14 @@ export const CORPUS_RULES = [
   'path/owner',
   /** Two archives in the corpus share an `id`. */
   'archive/id-collision',
-  /** Two images in the corpus have the same bytes. */
+  /** An archive in the corpus has a sensors file. */
+  'archive/sensors',
+  /** Two images in the corpus have the same bytes, and are not the reference images of two archives. */
   'images/duplicate',
+  /** Two archives whose reference images have the same bytes both have its label file. */
+  'images/shared-reference',
+  /** An update's reference image has other bytes than the corpus holds for its id. */
+  'images/reference',
   /** A checked point lies outside its image. */
   'images/checked',
   /** A checked point's reason is not on the list in `data.json`. */
@@ -64,6 +70,8 @@ export const CORPUS_RULES = [
   'labels/class',
   /** An entry of the held-out list names no image of an archive in the corpus. */
   'held-out/image',
+  /** An entry of the held-out list is removed while its image stays. */
+  'held-out/removed',
 ] as const;
 
 /** Every rule id, format and corpus — the closed set a refusal may name. */
