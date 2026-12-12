@@ -1,7 +1,7 @@
 # `r49-submit`
 
-Submits a box's labeled-complete images to r49: from labeled complete on the
-box to one copy in the corpus. Written in Python on
+Submits a box's labeled-complete images and the review fixes made on the box
+to r49: from labeled complete on the box to one copy in the corpus. Written in Python on
 [`rails49-r49`](../../packages/r49-py/), unpublished, MIT.
 
 ## Use
@@ -38,31 +38,45 @@ It reads the box's archive through the occupancy service's list route,
    leaves an image the archive holds alone, with its labels, and stops when a
    filename matches with other bytes. The reference image goes without its
    label file when another archive holds the same bytes, or when it is not
-   labeled complete. With no image to send with labels, it says there is
-   nothing on the box to submit and goes to step 9.
+   labeled complete.
 5. It adds held-out lines to `archives/held-out.txt`. The archive's placements
    in the corpus are counted. New placements, in order of their first image's
    path, carry on that count, and every fifth is held out with all its images.
    A new image of a placement in the corpus goes to that placement's side.
-6. It runs the validator over the archive and the held-out list as CI does,
+6. It takes the review fixes from the box's copy of the corpus, read at
+   `GET <address>/corpus/changes`: the commit the copy is at, the files
+   changed since and the files deleted since, each a path under `archives/`.
+   A box that keeps no copy answers 404, and there are no fixes. A changed
+   file whose bytes `main` holds, or a deleted file `main` does not hold, is
+   left out: it was sent before. When `main` changed one of the other files
+   since the copy's commit, it stops and names the file. It copies each
+   changed file from `GET <address>/corpus/<path>` into `archives/`, deletes
+   each deleted file, and removes the held-out line of each deleted image. It
+   lists every deletion and asks first; an answer other than `yes` stops it
+   with the clone as it was. It prints each archive whose manifest changed.
+   With no image to send with labels and no fixes, it says there is nothing on
+   the box to submit and goes to step 10.
+7. It runs the validator over the archives and the held-out list as CI does,
    against the clone's `HEAD`.
-7. It commits the archive and the held-out list in one commit, pushes it to a
+8. It commits the archives and the held-out list in one commit, pushes it to a
    branch `r49-submit/<id>-<commit>` and puts `main` back at `origin/main`. It
    opens the pull request to `main` with `gh`, with what it added in its
    description followed by the pull request template, and turns on merge on
    green with rebase.
-8. It waits for the merge. A pull request that waits for a review ends the
+9. It waits for the merge. A pull request that waits for a review ends the
    command with a line saying so; the next run cleans the box. After the merge
    it deletes the branch, brings `main` to `origin/main` and does step 1
    again.
-9. It has the box bring its copy of the corpus to `main` with
-   `POST <address>/corpus/main`. A box that keeps no copy answers 404, and the
-   command goes on. A 409 is printed, and the copy stays where it is.
+10. It has the box bring its copy of the corpus to `main` with
+    `POST <address>/corpus/main`. A box that keeps no copy answers 404, and
+    the command goes on. A 409 says the copy holds changes not yet sent; the
+    command prints it, and the copy stays where it is.
 
 It copies files as they are and writes no JSON. It prints what it deleted from
-the box, what it added, what it left alone, each held-out line it added, and
-the pull request.
+the box, what it added, what it left alone, each held-out line it added, each
+review fix, and the pull request.
 
 Exit codes: 0 done, 1 refused with the clone unchanged, 2 the tool failed. A
 refusal is a clone not on `main` or with changes, a filename that matches with
-other bytes, or a blocking rule, named by its id.
+other bytes, a fix to a file `main` changed since the copy's commit, an answer
+other than `yes`, or a blocking rule, named by its id.

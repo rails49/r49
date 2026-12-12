@@ -73,26 +73,74 @@ def files_under(root: Path) -> dict[str, bytes]:
     }
 
 
+class Copy:
+    """The box's copy of the corpus: the commit it is at, the files changed
+    since, by path under ``archives/``, and the files deleted since."""
+
+    def __init__(
+        self, commit: str, changed: dict[str, bytes] | None = None, deleted: list[str] | None = None
+    ) -> None:
+        self.commit = commit
+        self.changed = changed or {}
+        self.deleted = deleted or []
+
+
 class Box:
     """A box's archive: a folder served at ``<address>/archive/``, which
     deletes as the service does, and counts the requests to bring its copy of
-    the corpus to ``main``."""
+    the corpus to ``main``. With ``copy`` it serves its copy of the corpus at
+    ``<address>/corpus/``; with none it answers 404 there, as a box with no
+    copy does. ``refuse`` is the body of a 409 to the request to follow
+    ``main``."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
         self.followed = 0
+        self.copy: Copy | None = None
+        self.refuse: str | None = None
         folder = root
         served = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self) -> None:
+                if "Origin" in self.headers:
+                    self.send_error(400)
+                    return
                 if self.path != "/live/corpus/main":
                     self.send_error(404)
                     return
                 served.followed += 1
-                self.send_response(200)
-                self.send_header("Content-Length", "0")
+                body = (served.refuse or "").encode()
+                self.send_response(200 if served.refuse is None else 409)
+                self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
+                self.wfile.write(body)
+
+            def corpus(self, path: str) -> None:
+                copy = served.copy
+                if "Origin" in self.headers:
+                    self.send_error(400)
+                    return
+                if copy is None:
+                    self.send_error(404)
+                    return
+                if path == "changes":
+                    body = json.dumps(
+                        {
+                            "commit": copy.commit,
+                            "changed": list(copy.changed),
+                            "deleted": copy.deleted,
+                        }
+                    ).encode()
+                elif path in copy.changed:
+                    body = copy.changed[path]
+                else:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
 
             def do_DELETE(self) -> None:
                 path = folder / unquote(self.path.removeprefix("/live/archive/"))
@@ -111,6 +159,9 @@ class Box:
                     self.end_headers()
 
             def do_GET(self) -> None:
+                if self.path.startswith("/live/corpus/"):
+                    self.corpus(unquote(self.path.removeprefix("/live/corpus/")))
+                    return
                 if not self.path.startswith("/live/archive/"):
                     self.send_error(404)
                     return
@@ -216,15 +267,22 @@ def commit(root: Path) -> None:
 
 
 class Result:
-    def __init__(self, code: int, out: str, err: str) -> None:
-        self.code, self.out, self.err = code, out, err
+    def __init__(self, code: int, out: str, err: str, asked: list[str]) -> None:
+        self.code, self.out, self.err, self.asked = code, out, err, asked
 
 
-def submit(clone: Path, box: Box, github: GitHub) -> Result:
-    """Commits the clone as it is, then runs the command in it as ``alice``."""
+def submit(clone: Path, box: Box, github: GitHub, answer: str = "yes") -> Result:
+    """Commits the clone as it is, then runs the command in it as ``alice``,
+    who gives ``answer`` to each question."""
     commit(clone)
     out: list[str] = []
     err: list[str] = []
+    asked: list[str] = []
+
+    def ask(question: str) -> str:
+        asked.append(question)
+        return answer
+
     code = run(
         [box.address],
         Environment(
@@ -233,11 +291,12 @@ def submit(clone: Path, box: Box, github: GitHub) -> Result:
             today=lambda: TODAY,
             validator=["node", str(VALIDATOR)],
             github=github,
+            ask=ask,
             out=out.append,
             err=err.append,
         ),
     )
-    return Result(code, "".join(out), "".join(err))
+    return Result(code, "".join(out), "".join(err), asked)
 
 
 def test_brings_the_labeled_complete_images_and_not_the_others(
@@ -652,3 +711,200 @@ def test_an_image_whose_bytes_differ_from_mains_is_not_deleted(
         "ref.jpg",
     ]
     assert github.opened == []
+
+
+def main_commit(remote: Path) -> str:
+    return git(remote, "rev-parse", "main").strip()
+
+
+def test_a_label_file_changed_in_the_boxs_copy_is_the_one_file_of_the_commit(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    corpus_archive(clone, **A)
+    commit(clone)
+    box_archive(box)
+    box.copy = Copy(main_commit(remote), {"alice/yard.r49/images/a.jpg.json": labels(True, 120)})
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert len(github.opened) == 1
+    assert git(remote, "diff", "--name-only", "main~1..main").splitlines() == [
+        f"{CORPUS}/images/a.jpg.json"
+    ]
+    assert (clone / CORPUS / "images/a.jpg.json").read_bytes() == labels(True, 120)
+    assert result.asked == []
+
+
+B = {"images/b.jpg": jpeg(2), "images/b.jpg.json": labels(True, 300)}
+
+
+def corpus_with_a_held_out_image(clone: Path, remote: Path) -> str:
+    """The corpus archive with a.jpg and b.jpg, b.jpg held out; returns main's commit."""
+    corpus_archive(clone, **A, **B)
+    (clone / "archives/held-out.txt").write_text(f"{ID}/images/b.jpg\n")
+    commit(clone)
+    return main_commit(remote)
+
+
+def test_an_image_deleted_on_the_box_is_listed_and_on_yes_goes_with_its_held_out_line(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    at = corpus_with_a_held_out_image(clone, remote)
+    box_archive(box)
+    box.copy = Copy(at, deleted=["alice/yard.r49/images/b.jpg", "alice/yard.r49/images/b.jpg.json"])
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert result.asked == ["Delete these files from the corpus? (yes/no) "]
+    assert (
+        "to delete from the corpus (2)\n"
+        f"  {CORPUS}/images/b.jpg\n"
+        f"  {CORPUS}/images/b.jpg.json\n"
+    ) in result.out
+    assert git(remote, "diff", "--name-status", "main~1..main").splitlines() == [
+        f"D\t{CORPUS}/images/b.jpg",
+        f"D\t{CORPUS}/images/b.jpg.json",
+        "M\tarchives/held-out.txt",
+    ]
+    assert (clone / "archives/held-out.txt").read_text() == ""
+
+
+def test_an_answer_other_than_yes_ends_with_no_branch_and_the_clone_as_it_was(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    at = corpus_with_a_held_out_image(clone, remote)
+    box_archive(box, **{"images/c.jpg": jpeg(3), "images/c.jpg.json": labels(True, 500)})
+    box.copy = Copy(at, deleted=["alice/yard.r49/images/b.jpg", "alice/yard.r49/images/b.jpg.json"])
+    before = files_under(clone)
+
+    result = submit(clone, box, github, answer="no")
+
+    assert result.code == 1
+    assert result.err.endswith("The clone is unchanged.\n")
+    assert files_under(clone) == before
+    assert github.opened == []
+    assert git(remote, "branch", "--format=%(refname:short)").splitlines() == ["main"]
+    assert box.followed == 0
+
+
+def test_a_corrected_track_under_the_same_id_is_sent_and_named(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    corpus_archive(clone, **A)
+    commit(clone)
+    box_archive(box)
+    track = {"nodes": [{"x": 0, "y": 0, "heading": 0}, {"x": 9, "y": 0, "heading": 0}]}
+    corrected = manifest(tracks=[track])
+    box.copy = Copy(main_commit(remote), {"alice/yard.r49/manifest.json": corrected})
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert f"{CORPUS}: the layout changed\n" in result.out
+    assert (clone / CORPUS / "manifest.json").read_bytes() == corrected
+
+
+def test_a_file_main_also_changed_stops_before_any_branch(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    corpus_archive(clone, **A)
+    commit(clone)
+    at = main_commit(remote)
+    (clone / CORPUS / "images/a.jpg.json").write_bytes(labels(True, 110))
+    commit(clone)
+    box_archive(box)
+    box.copy = Copy(at, {"alice/yard.r49/images/a.jpg.json": labels(True, 120)})
+    before = files_under(clone)
+
+    result = submit(clone, box, github)
+
+    assert result.code == 1
+    assert f"{CORPUS}/images/a.jpg.json" in result.err
+    assert files_under(clone) == before
+    assert github.opened == []
+    assert git(remote, "branch", "--format=%(refname:short)").splitlines() == ["main"]
+
+
+def test_new_images_and_fixes_go_in_one_pull_request(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    corpus_archive(clone, **A)
+    commit(clone)
+    box_archive(box, **A, **B)
+    box.copy = Copy(main_commit(remote), {"alice/yard.r49/images/a.jpg.json": labels(True, 120)})
+    github.merges = False
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    [branch] = github.opened
+    assert git(remote, "diff", "--name-only", f"main..{branch}").splitlines() == [
+        f"{CORPUS}/images/a.jpg.json",
+        f"{CORPUS}/images/b.jpg",
+        f"{CORPUS}/images/b.jpg.json",
+    ]
+    assert git(remote, "rev-list", "--count", f"main..{branch}").strip() == "1"
+    assert git(remote, "log", "-1", "--format=%s", branch).strip() == (
+        f"{CORPUS}: 1 image and 1 review fix from a box"
+    )
+
+
+def test_after_the_merge_the_box_follows_main_and_a_409_is_reported(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    corpus_archive(clone, **A)
+    commit(clone)
+    box_archive(box)
+    box.copy = Copy(main_commit(remote), {"alice/yard.r49/images/a.jpg.json": labels(True, 120)})
+    box.refuse = "alice/yard.r49/images/a.jpg.json"
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert box.followed == 1
+    assert result.out.endswith(
+        "The box's copy of the corpus holds changes not yet sent, and stays where it is: "
+        "alice/yard.r49/images/a.jpg.json\n"
+    )
+
+
+def test_fixes_main_holds_since_are_not_sent_again(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    at = corpus_with_a_held_out_image(clone, remote)
+    box_archive(box)
+    # The pull request of an earlier run merged after that run ended: main
+    # holds the fixes, and the box's copy is still at the commit before.
+    (clone / CORPUS / "images/a.jpg.json").write_bytes(labels(True, 120))
+    (clone / CORPUS / "images/b.jpg").unlink()
+    (clone / CORPUS / "images/b.jpg.json").unlink()
+    (clone / "archives/held-out.txt").write_text("")
+    commit(clone)
+    box.copy = Copy(
+        at,
+        {"alice/yard.r49/images/a.jpg.json": labels(True, 120)},
+        ["alice/yard.r49/images/b.jpg", "alice/yard.r49/images/b.jpg.json"],
+    )
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert result.out == "Nothing on the box to submit.\n"
+    assert result.asked == []
+    assert github.opened == []
+    assert box.followed == 1
+
+
+def test_a_box_with_no_copy_of_the_corpus_submits_its_images(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    box_archive(box, **A)
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert box.copy is None
+    assert (clone / NEW / "images/a.jpg").read_bytes() == jpeg(1)
+    assert "review fixes" not in result.out
