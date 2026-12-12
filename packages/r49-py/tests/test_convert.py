@@ -74,7 +74,7 @@ def test_converts_a_version_4_archive_keeping_labels_checked_points_and_sensors(
     ]
     a, b, c = archive.images
     assert (a.filename, a.labeled_complete, [x.id for x in a.labels]) == ("a.jpg", True, ["c1"])
-    assert (b.filename, b.checked) == ("images/b.jpg", [r49.Point(x=3, y=4)])
+    assert (b.filename, b.checked) == ("images/b.jpg", [r49.CheckedPoint(x=3, y=4)])
     assert (c.filename, c.labeled_complete, c.labels) == ("images/shots/c.jpg", False, [])
     assert archive.sensors == [r49.Sensor(id="s1", x=5, y=6, name="siding 3")]
     assert archive.image("images/shots/c.jpg") == JPEG_C

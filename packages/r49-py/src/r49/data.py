@@ -23,3 +23,8 @@ SCALE_TO_RATIO: Final[dict[str, float]] = _DATA["scale_to_ratio"]
 
 VOCABULARY: Final[dict[str, Any]] = _DATA["vocabulary"]
 """The vocabulary: what a label's ``class`` should match."""
+
+CHECKED_REASONS: Final[tuple[str, ...]] = tuple(_DATA["checked_reasons"])
+"""Why a model was wrong where a person checked the labels: what a checked
+point's ``reason`` should be. Any string is valid in the format; a reason not on
+this list breaks a corpus rule."""

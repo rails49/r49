@@ -127,7 +127,7 @@ class TestLoad:
     def test_reads_checked_points_in_order(self) -> None:
         checked = [{"x": 2, "y": 1.5}, {"x": 0, "y": 0}]
         label = r49.parse_label_file(json.dumps({"checked": checked}).encode(), "a.jpg.json")
-        assert label.checked == [r49.Point(x=2, y=1.5), r49.Point(x=0, y=0)]
+        assert label.checked == [r49.CheckedPoint(x=2, y=1.5), r49.CheckedPoint(x=0, y=0)]
 
     def test_reads_the_sensors_file(self, tmp_path: Path) -> None:
         sensors = {
@@ -360,3 +360,30 @@ class TestVocabulary:
         assert r49.is_segment_prefix("stock", "stock")
         assert r49.is_segment_prefix("stock", "stock.loco")
         assert not r49.is_segment_prefix("stock", "stockyard")
+
+
+class TestCheckedReasons:
+    def test_are_the_six_in_the_data_file_in_order(self) -> None:
+        assert r49.CHECKED_REASONS == (
+            "shadow or light",
+            "hand or object",
+            "car on the next track",
+            "car end",
+            "scenery",
+            "other",
+        )
+
+    def test_a_checked_point_keeps_its_reason_and_has_none_when_absent(
+        self, tmp_path: Path
+    ) -> None:
+        label = {"checked": [{"x": 1, "y": 2, "reason": "scenery"}, {"x": 3, "y": 4}]}
+        root = folder(
+            tmp_path / "a.r49",
+            {
+                "manifest.json": layout_manifest(),
+                "a.jpg": JPEG,
+                "a.jpg.json": json.dumps(label).encode(),
+            },
+        )
+        [image] = r49.load(root).images
+        assert [p.reason for p in image.checked] == ["scenery", None]

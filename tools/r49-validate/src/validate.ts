@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  CHECKED_REASONS,
   R49Archive,
   R49Error,
   getDPT,
@@ -146,6 +147,21 @@ function checkCheckedPoints(archive: R49Archive): Finding[] {
         message:
           `${image.filename}: the checked point (${x}, ${y}) lies outside the image, which is ` +
           `${width} × ${height} pixels. Remove the point, or set it again where the labels were checked.`,
+      }))
+  );
+}
+
+/** `images/checked-reason`: every checked point's reason, where it has one, is on the list. */
+function checkCheckedReasons(archive: R49Archive): Finding[] {
+  return archive.getImages().flatMap(image =>
+    (image.checked ?? [])
+      .filter(({ reason }) => reason !== undefined && !CHECKED_REASONS.includes(reason))
+      .map(({ x, y, reason }) => ({
+        code: 'images/checked-reason',
+        message:
+          `${image.filename}: the checked point (${x}, ${y}) has the reason "${reason}", which is ` +
+          `not one of ${CHECKED_REASONS.map(r => `"${r}"`).join(', ')}. ` +
+          `Pick one of them, or leave the reason out.`,
       }))
   );
 }
@@ -503,6 +519,7 @@ export async function validate(
       ...checkPath(input.path, author),
       ...checkImages(archive),
       ...checkCheckedPoints(archive),
+      ...checkCheckedReasons(archive),
       ...checkLabels(archive),
     ];
     const warnings = qualityWarnings(archive, f);

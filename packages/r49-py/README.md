@@ -18,7 +18,7 @@ See
 the package's public surface.
 Anything not exported there is internal and may change without notice.
 
-The scale table and the vocabulary are read from the TypeScript package's
+The scale table, the vocabulary and the checked point reasons are read from the TypeScript package's
 [`data.json`](https://github.com/rails49/r49/blob/main/packages/r49/src/data.json),
 linked into the package as `src/r49/data.json`; no value of them is declared
 in code. The sdist holds a copy of the file in place of the link.
@@ -45,6 +45,7 @@ for mismatch in archive.image_mismatches():   # empty when every file belongs
     print(mismatch.rule, mismatch.filename)
 
 r49.is_known_class("stock.loco.steam")    # True
+r49.CHECKED_REASONS                       # ("shadow or light", ..., "other")
 ```
 
 A refusal is an `r49.R49Error` whose `rule` is the format rule id broken, such

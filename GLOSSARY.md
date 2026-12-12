@@ -154,7 +154,7 @@ _Avoid_: taxonomy, label set
 How a car label came to exist: `human`, `proposed` (a model's, accepted as is) or `corrected` (a model's, then edited). See [FORMAT § Car label](FORMAT.md#car-label).
 
 **Checked point**:
-A point in an image where a person has asserted, after a model disagreed, that the labels are right. See [FORMAT § Label file](FORMAT.md#label-file).
+A point in an image where a person has asserted, after a model disagreed, that the labels are right. It may carry a reason, one from a short list, for why the model was wrong. See [FORMAT § Label file](FORMAT.md#label-file) and [FORMAT § Checked point reasons](FORMAT.md#checked-point-reasons).
 
 **Labeled complete**:
 A person's assertion that no car in an image is unlabeled. See [FORMAT § Label file](FORMAT.md#label-file).

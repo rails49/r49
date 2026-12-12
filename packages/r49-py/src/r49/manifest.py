@@ -217,12 +217,20 @@ class CarLabel(_Strict):
         return self
 
 
+class CheckedPoint(Point):
+    """A checked point: where a person said the labels are right, and why the
+    model was wrong when they said so."""
+
+    reason: str | None = None
+    """Any string; None when absent. The list in ``data.json`` is a corpus rule."""
+
+
 class LabelFile(_Strict):
     """An image's label file: the cars labeled in it."""
 
     labeled_complete: bool = False
     labels: list[CarLabel] = []
-    checked: list[Point] = []
+    checked: list[CheckedPoint] = []
     """Checked points: where a person asserted, after a model disagreed, that the
     labels are right."""
 

@@ -212,7 +212,7 @@ into (−π, π] as `wrapAngle`; `rails49-r49` names them `segment`, `point_at`,
       "p0": { "x": 0, "y": 0 }, "p1": { "x": 0, "y": 0 },
       "provenance": "corrected", "proposed_by": "v1.0.0" }
   ],
-  "checked": [ { "x": 0, "y": 0 } ]                       // optional, reads as []
+  "checked": [ { "x": 0, "y": 0, "reason": "car end" } ]  // optional, reads as []
 }
 ```
 
@@ -220,7 +220,14 @@ into (−π, π] as `wrapAngle`; `rails49-r49` names them `segment`, `point_at`,
 | :--- | :--- | :--- |
 | `labeled_complete` | boolean | Labeled complete: a person's assertion that no car in this image is unlabeled. An image marked complete with no labels is a valid all-background sample. Absent reads as `false`; nothing but a person sets it. |
 | `labels` | array of car label | The cars in this image. |
-| `checked` | array of `{ x, y }`, numbers, optional | Checked points: each a point in image pixels where a person asserted, after a model disagreed, that the labels are right. Absent reads as `[]`. |
+| `checked` | array of checked point, optional | Checked points: each a point in image pixels where a person asserted, after a model disagreed, that the labels are right. Absent reads as `[]`. |
+
+A checked point:
+
+| Field | Type | Meaning |
+| :--- | :--- | :--- |
+| `x`, `y` | number | The point in image pixels. |
+| `reason` | string, optional | Why the model was wrong there. Any string is valid in the format; the [reasons](#checked-point-reasons) are a corpus rule. Absent means the person gave none. |
 
 ### Car label
 
@@ -443,6 +450,7 @@ A submission under `archives/<handle>/` is refused, with the id shown, unless:
 | `archive/id-collision` | No other archive in the corpus has the same `id`. |
 | `images/duplicate` | No image has the same bytes as another image in this archive or in any other archive in the corpus. |
 | `images/checked` | Every checked point lies inside its image: `0 ≤ x ≤ width` and `0 ≤ y ≤ height` of `camera.resolution`. |
+| `images/checked-reason` | Every checked point's `reason`, where it has one, is one of the [reasons](#checked-point-reasons). |
 | `labels/provenance` | No label is `proposed` in an image not labeled complete. Marking an image complete confirms every label in it, proposals included. |
 | `labels/class` | Every label's `class` is in the [vocabulary](#the-vocabulary). |
 | `path/shape` | The archive is a folder at `archives/<handle>/<slug>.r49`. A file inside it is part of that archive. |
@@ -515,6 +523,21 @@ stock
 Plain `stock` is always a correct class. A subtype is a refinement an author was
 confident of, and a wrong subtype is worse than none. The vocabulary grows; a
 class added later does not change any archive already in the corpus.
+
+### Checked point reasons
+
+A checked point's `reason` is one of these strings:
+
+* `shadow or light`
+* `hand or object`
+* `car on the next track`
+* `car end`
+* `scenery`
+* `other`
+
+They are `checked_reasons` in [`packages/r49/src/data.json`](packages/r49/src/data.json),
+beside the vocabulary, and both packages give the list. A checked point with no
+reason is valid in the corpus.
 
 ## Reader requirements
 

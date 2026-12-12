@@ -8,5 +8,13 @@
       "freight": {}
     }
   },
+  "checked_reasons": [
+    "shadow or light",
+    "hand or object",
+    "car on the next track",
+    "car end",
+    "scenery",
+    "other"
+  ],
   "recommended_dpt": 20
 }

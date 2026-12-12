@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import { expect } from '../../../scripts/test/expect.ts';
-import { R49Archive, R49Error, getDPT, getDPTResidual, memoryFiles } from '../src/index.ts';
+import {
+  CHECKED_REASONS,
+  R49Archive,
+  R49Error,
+  getDPT,
+  getDPTResidual,
+  memoryFiles,
+} from '../src/index.ts';
 import type { Image, ManifestData, Sensor } from '../src/index.ts';
 
 // One seam: the archive. Every test here drives the package's public interface
@@ -181,6 +188,14 @@ describe('R49Archive', () => {
       expect('checked' in b).toBe(false);
     });
 
+    it('writes a checked point\'s reason and reads it back, and writes none where there was none', async () => {
+      const checked = [{ x: 200, y: 205, reason: 'car end' }, { x: 400, y: 300 }];
+      const loaded = await roundTrip(manifest(), { 'a.jpg': { checked } });
+      const [a] = loaded.getImages();
+      expect(a.checked).toEqual(checked);
+      expect('reason' in a.checked![1]).toBe(false);
+    });
+
     it('preserves layout metadata and camera resolution', async () => {
       const loaded = await roundTrip(manifest({
         layout: {
@@ -195,6 +210,19 @@ describe('R49Archive', () => {
         name: 'Basement', description: 'HO switching layout', contact: 'a@b.c', scale: 'HO',
       });
       expect(m.camera).toEqual({ resolution: { width: 4032, height: 3024 }, model: 'iPhone 13' });
+    });
+  });
+
+  describe('the reasons a checked point may carry', () => {
+    it('are the six in the data file, in order', () => {
+      expect(CHECKED_REASONS).toEqual([
+        'shadow or light',
+        'hand or object',
+        'car on the next track',
+        'car end',
+        'scenery',
+        'other',
+      ]);
     });
   });
 
