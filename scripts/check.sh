@@ -2,9 +2,9 @@
 # The gate, which CI runs as it is: @rails49/r49's tests and conformance
 # runner; rails49-r49's ruff, black, pyright, tests and conformance runner;
 # the same ruff, black and pyright over the validator's read.py and
-# scripts/convert-v4.py; r49-validate's
-# tests; the check that every Markdown link goes somewhere; the two packages'
-# one version, and their conformance cases run as installed; the comparison of
+# scripts/convert-v4.py; r49-validate's tests; r49-submit's ruff, black,
+# pyright and tests; the check that every Markdown link goes somewhere; the
+# two packages' one version, and their conformance cases run as installed; the comparison of
 # the two packages over the corpus; and r49-validate itself over
 # CONTRIBUTING.md's capture table, every corpus archive and the held-out list.
 # `r49-validate list` names the corpus.
@@ -39,6 +39,16 @@ scripts=(../../tools/r49-validate/read.py ../../scripts/convert-v4.py)
   uv run --locked ruff check --config pyproject.toml . "${scripts[@]}"
   uv run --locked black --config pyproject.toml --check . "${scripts[@]}"
   uv run --locked pyright . "${scripts[@]}"
+  uv run --locked pytest -q
+)
+
+# r49-submit's lint, types and tests. Its tests run the validator built above.
+(
+  cd tools/r49-submit
+  uv sync --locked
+  uv run --locked ruff check --config pyproject.toml .
+  uv run --locked black --config pyproject.toml --check .
+  uv run --locked pyright .
   uv run --locked pytest -q
 )
 
