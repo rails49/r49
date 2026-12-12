@@ -51,13 +51,15 @@ class _Folder:
             return None
 
     def names(self) -> list[str]:
+        """Every file, a link to a file among them. A link to a folder is not
+        followed, and a broken link is no file."""
         found: list[str] = []
         for directory, subdirectories, files in os.walk(self._root):
             subdirectories[:] = [d for d in subdirectories if not d.startswith(".")]
             found += [
                 Path(directory, file).relative_to(self._root).as_posix()
                 for file in files
-                if not file.startswith(".")
+                if not file.startswith(".") and Path(directory, file).is_file()
             ]
         return sorted(found)
 

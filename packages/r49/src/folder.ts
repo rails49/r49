@@ -1,15 +1,26 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import type { ArchiveFiles } from './archive.ts';
 
 /** The error codes of a read that finds no file at a path. */
 const ABSENT = new Set(['ENOENT', 'ENOTDIR', 'EISDIR']);
 
+/** Whether a link leads to a file; a broken link leads to none. */
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch (err) {
+    if (ABSENT.has((err as NodeJS.ErrnoException).code ?? '')) return false;
+    throw err;
+  }
+}
+
 /**
- * The files of an archive in a folder on disk, for Node. A write goes to a
- * temporary file whose name starts with a dot, which an archive ignores, and
- * is renamed into place.
+ * The files of an archive in a folder on disk, for Node. A link to a file is
+ * that file; a link to a folder is not followed, and a broken link is no file.
+ * A write goes to a temporary file whose name starts with a dot, which an
+ * archive ignores, and is renamed into place.
  *
  * A path that is a file and not a folder holds no `manifest.json`, so
  * `R49Archive.load` refuses it as `archive/no-manifest`.
@@ -19,9 +30,13 @@ export function folderFiles(root: string): ArchiveFiles {
   return {
     async list() {
       const entries = await readdir(root, { recursive: true, withFileTypes: true });
-      return entries
-        .filter(entry => entry.isFile())
-        .map(entry => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'));
+      const paths = await Promise.all(
+        entries.map(async entry => {
+          const path = join(entry.parentPath, entry.name);
+          return entry.isFile() || (entry.isSymbolicLink() && (await isFile(path))) ? [path] : [];
+        }),
+      );
+      return paths.flat().map(path => relative(root, path).split(sep).join('/'));
     },
     async read(name) {
       try {

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { expect } from '../../../scripts/test/expect.ts';
-import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { R49Archive, R49Error, memoryFiles, type ArchiveFiles } from '../src/index.ts';
@@ -530,6 +530,32 @@ describe('a folder on disk', () => {
         ['ref.jpg', false],
       ]);
       expect(reread.imageMismatches()).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('reads a link to a file as that file, and leaves out a link to a folder and a broken link', async () => {
+    const root = await folder();
+    try {
+      const archive = join(root, 'layout.r49');
+      await mkdir(join(root, 'elsewhere', 'shots'), { recursive: true });
+      await mkdir(join(archive, 'images'), { recursive: true });
+      await writeFile(join(root, 'elsewhere', 'ref.jpg'), JPEG);
+      await writeFile(join(root, 'elsewhere', 'b.jpg'), OTHER);
+      await writeFile(join(root, 'elsewhere', 'shots', 'c.jpg'), JPEG);
+      await writeFile(join(archive, 'manifest.json'), manifest());
+      await symlink(join('..', 'elsewhere', 'ref.jpg'), join(archive, 'ref.jpg'));
+      await symlink(join('..', '..', 'elsewhere', 'b.jpg'), join(archive, 'images', 'b.jpg'));
+      await symlink(join('..', '..', 'elsewhere', 'shots'), join(archive, 'images', 'shots'));
+      await symlink(join('..', '..', 'elsewhere', 'absent.jpg'), join(archive, 'images', 'broken.jpg'));
+
+      const read = await R49Archive.load(folderFiles(archive));
+
+      expect(read.listEntries()).toEqual(['images/b.jpg', 'manifest.json', 'ref.jpg']);
+      expect(read.getImages().map(i => i.filename)).toEqual(['images/b.jpg', 'ref.jpg']);
+      expect(await read.getImage('images/b.jpg')).toEqual(OTHER);
+      expect(read.imageMismatches()).toEqual([]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
