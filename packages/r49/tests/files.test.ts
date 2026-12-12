@@ -226,10 +226,11 @@ describe('adding an image', () => {
     expect(archive.getImages()).toEqual([]);
   });
 
-  it('refuses a dot path, which an archive ignores', async () => {
+  it('refuses a dot path, which an archive ignores, with no rule id', async () => {
     const archive = await empty();
     for (const name of ['.a.jpg', 'images/.a.jpg']) {
-      expect(((await thrown(() => archive.addImage(name, JPEG))) as R49Error).rule).toBe('images/missing');
+      const err = await thrown(() => archive.addImage(name, JPEG));
+      expect(err instanceof Error && !(err instanceof R49Error)).toBe(true);
     }
     expect(archive.getImages()).toEqual([]);
   });

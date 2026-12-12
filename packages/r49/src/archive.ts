@@ -297,20 +297,19 @@ export class R49Archive {
    *
    * @throws If no manifest has been read or set; an {@link R49Error} naming
    *         `manifest/filename` for a filename that does not stay inside the
-   *         archive, `images/missing` for a dot path, which an archive ignores,
-   *         or `images/orphan` for a name that is neither the reference image
-   *         nor under `images/`, or that ends in `.json`.
+   *         archive; an Error with no rule id for a dot path, which an archive
+   *         ignores, or for a name that is neither the reference image nor
+   *         under `images/`, or that ends in `.json`.
    */
   async addImage(filename: string, data: Uint8Array | ArrayBuffer | Blob): Promise<void> {
     if (!staysInArchive(filename)) {
       throw new R49Error('manifest/filename', `${filename} does not stay inside the archive`);
     }
     if (isDotPath(filename)) {
-      throw new R49Error('images/missing', `An archive ignores ${filename}, which has a segment that starts with a dot`);
+      throw new Error(`An archive ignores ${filename}, which has a segment that starts with a dot`);
     }
     if (!this.isImage(filename)) {
-      throw new R49Error(
-        'images/orphan',
+      throw new Error(
         `${filename} is not an image's place: an image is the reference image, or under images/ with a name not ending in .json`,
       );
     }

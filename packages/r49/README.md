@@ -73,8 +73,8 @@ The manifest from `getManifest()`, the sensors from `getSensors()` and the
 images from `getImages()` are live — mutating them changes what `save()`
 writes. `setManifest()` and `setSensors()` re-validate, so use them when
 replacing either wholesale. An image is the reference image the manifest
-names, or a file under `images/`; `addImage` refuses any other name as
-`images/orphan`.
+names, or a file under `images/`; `addImage` throws an `Error` for any other
+name.
 
 Only version 5 is supported. Earlier archives are not readable.
 
@@ -93,7 +93,7 @@ const archive = await R49Archive.load(memoryFiles(files));
 
 An archive ignores a path with a segment that starts with a dot: `listEntries()`
 leaves it out, `getImage` returns null without reading it, and `addImage`
-throws `images/missing`. Anything `list`, `read`, `write` or `remove` throws is
+throws an `Error`. Anything `list`, `read`, `write` or `remove` throws is
 passed on, and is no verdict on the archive.
 
 `save()` writes only the files whose content changed: the added images, then

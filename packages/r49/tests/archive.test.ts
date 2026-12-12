@@ -264,11 +264,12 @@ describe('R49Archive', () => {
       expect(archive.getImages().map(i => i.filename)).toEqual(['images/a/c.jpg', 'images/b.jpg', 'ref.jpg']);
     });
 
-    it('refuses an image that is neither the reference image nor under images/', async () => {
+    it('refuses an image that is neither the reference image nor under images/, with no rule id', async () => {
       const archive = new R49Archive(memoryFiles());
       archive.setManifest(manifest());
       for (const filename of ['b.jpg', 'shots/b.jpg', 'images/b.jpg.json']) {
-        await expect(archive.addImage(filename, new Uint8Array([1]))).rejects.toMatchObject({ rule: 'images/orphan' });
+        const err = await archive.addImage(filename, new Uint8Array([1])).catch((e: unknown) => e);
+        expect(err instanceof Error && !(err instanceof R49Error)).toBe(true);
       }
       expect(archive.getImages()).toEqual([]);
     });
