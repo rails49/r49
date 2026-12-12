@@ -1,0 +1,5 @@
+{
+  "description": "archive.r49 is a file, the zip of a valid archive, not a folder. It has no manifest.json at its root.",
+  "result": "reject",
+  "rule": "archive/no-manifest"
+}

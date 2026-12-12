@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import { expect } from '../../../scripts/test/expect.ts';
-import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { R49Archive } from '../src/index.ts';
+import { R49Archive, memoryFiles } from '../src/index.ts';
+import { folderFiles } from '../src/folder.ts';
 
 /**
  * The one thing `archive.test.ts` structurally cannot prove.
@@ -14,7 +14,7 @@ import { R49Archive } from '../src/index.ts';
  * once and is never regenerated, so it is the only artifact here that can fail
  * that way.
  *
- * That the committed bytes still load as v4 and report the same DPT and
+ * That the committed files still load as v4 and report the same DPT and
  * residual is the conformance case `format-v4`, which every implementation
  * runs. What only this package can check stays here: that they still yield
  * their image, plus the two fields most likely to be broken silently, the
@@ -28,14 +28,14 @@ import { R49Archive } from '../src/index.ts';
 const FIXTURE = fileURLToPath(new URL('../../../conformance/cases/format-v4/archive.r49', import.meta.url));
 
 async function loadFixture(): Promise<R49Archive> {
-  return await R49Archive.load(await readFile(FIXTURE));
+  return await R49Archive.load(folderFiles(FIXTURE));
 }
 
 describe('the frozen v4 fixture', () => {
   it('still yields its image bytes', async () => {
     const bytes = await (await loadFixture()).getImage('frame.jpg');
     expect(bytes).not.toBeNull();
-    // A JPEG's SOI marker. Enough to show the entry decompressed.
+    // A JPEG's SOI marker. Enough to show the file was read.
     expect(Array.from(bytes!.slice(0, 2))).toEqual([0xff, 0xd8]);
   });
 
@@ -59,9 +59,14 @@ describe('the frozen v4 fixture', () => {
     ]);
   });
 
-  it('keeps its id through a re-export', async () => {
-    const archive = await loadFixture();
-    const rewritten = await R49Archive.load(await archive.export());
-    expect(rewritten.getManifest().id).toBe('0PKAbvK57FA');
+  it('keeps its id through a save', async () => {
+    // Saved into memory: a save into the fixture itself would rewrite it.
+    const fixture = await loadFixture();
+    const files = new Map<string, Uint8Array>();
+    const copy = new R49Archive(memoryFiles(files));
+    copy.setManifest(fixture.getManifest());
+    await copy.addImage('frame.jpg', (await fixture.getImage('frame.jpg'))!);
+    await copy.save();
+    expect((await R49Archive.load(memoryFiles(files))).getManifest().id).toBe('0PKAbvK57FA');
   });
 });

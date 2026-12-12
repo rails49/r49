@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { join, normalize, relative, sep } from 'node:path';
+import { join, normalize } from 'node:path';
 import { parseArgs } from 'node:util';
+import { memoryFiles } from '@rails49/r49';
+import { folderFiles } from '@rails49/r49/folder';
 import { readContents, validate, type ArchiveInput, type Contents } from './validate.ts';
 import { checkGuidance, guidanceTable, REFERENCE_WIDTH_PX } from './guidance.ts';
 import { CORPUS_DIRECTORIES, archiveOf, corpusArchives, inCorpus } from './corpus.ts';
@@ -31,7 +33,7 @@ import type { ArchiveReport, Change, Report } from './report.ts';
  */
 
 const USAGE = `
-r49-validate <path>...            validate submitted .r49 archives, zips or folders
+r49-validate <path>...            validate submitted .r49 archives
 r49-validate guidance             print the capture-guidance table
 r49-validate guidance --check <path>
                                   check a document's generated block against it
@@ -50,16 +52,14 @@ Options:
   --width <px>        guidance only; reference frame width (default ${REFERENCE_WIDTH_PX})
 `.trim();
 
-/** An archive in the working tree: a zip's bytes, or a folder's files. */
+/**
+ * An archive in the working tree, read as a folder. A path that is missing
+ * throws, which is the tool failing; a path that is a file is the archive's
+ * `archive/no-manifest`.
+ */
 async function readInput(path: string): Promise<ArchiveInput> {
-  if (!(await stat(path)).isDirectory()) return { path, bytes: await readFile(path) };
-  const files = new Map<string, Uint8Array>();
-  for (const entry of await readdir(path, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const file = join(entry.parentPath, entry.name);
-    files.set(relative(path, file).split(sep).join('/'), await readFile(file));
-  }
-  return { path, files };
+  await stat(path);
+  return { path, files: folderFiles(path) };
 }
 
 /** Every corpus archive in the working tree. */
@@ -102,11 +102,8 @@ async function corpusAt(ref: string): Promise<Contents[]> {
   const corpus: Contents[] = [];
   for (const path of corpusArchives(files)) {
     const inside = files.filter(f => f.startsWith(`${path}/`));
-    const input: ArchiveInput =
-      inside.length === 0
-        ? { path, bytes: blob(path) }
-        : { path, files: new Map(inside.map(f => [f.slice(path.length + 1), blob(f)])) };
-    const contents = await readContents(input);
+    const held = new Map(inside.map(f => [f.slice(path.length + 1), new Uint8Array(blob(f))] as const));
+    const contents = await readContents({ path, files: memoryFiles(held) });
     if (contents) corpus.push(contents);
   }
   return corpus;

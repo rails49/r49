@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { expect } from '../../../scripts/test/expect.ts';
-import { R49Archive, R49Error, RULES, FORMAT_RULES, CORPUS_RULES, type ManifestData } from '../src/index.ts';
+import { R49Archive, R49Error, memoryFiles, RULES, FORMAT_RULES, CORPUS_RULES, type ManifestData } from '../src/index.ts';
 
 // The rule ids this package's own interface decides. What any reader must
 // decide the same way, refusing an archive under a rule, is in
@@ -21,7 +21,7 @@ function manifest(overrides: Record<string, unknown> = {}): Record<string, unkno
 /** The rule `setManifest` names when it refuses `data`. */
 function ruleOf(data: unknown): string {
   try {
-    new R49Archive().setManifest(data as ManifestData);
+    new R49Archive(memoryFiles()).setManifest(data as ManifestData);
   } catch (err) {
     if (err instanceof R49Error) return err.rule;
     throw err;

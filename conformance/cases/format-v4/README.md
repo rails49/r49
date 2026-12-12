@@ -1,6 +1,6 @@
 # `format-v4` — written once, never regenerated
 
-**If a change makes this file fail to load, that change breaks v4 and needs a
+**If a change makes this archive fail to load, that change breaks v4 and needs a
 version bump — not a new fixture.**
 
 That is the whole contract, and it only holds while the bytes stay frozen.
@@ -17,7 +17,9 @@ re-run it — and re-running it is the failure.
 ## What is in it
 
 Built by `R49Archive.export()` in rails49/occupancy, so it is a genuine sample
-of what a writer emits rather than a hand-typed specimen:
+of what a writer emits rather than a hand-typed specimen. It was written as a
+zip. When the zip form was deleted (rails49/r49#104), its files were unpacked
+into a folder unchanged:
 
 * one 1×1 JPEG, `frame.jpg`
 * four calibration points — three at `z: 0` and one above, which never enters the
@@ -32,5 +34,5 @@ of what a writer emits rather than a hand-typed specimen:
 
 Its DPT and residual are in [`expected.json`](expected.json), which every
 implementation checks. What only the TypeScript package can check about it —
-its image bytes, its labels, its id surviving a re-export — is in
+its image bytes, its labels, its id surviving a save — is in
 `packages/r49/tests/format-fixture.test.ts`.

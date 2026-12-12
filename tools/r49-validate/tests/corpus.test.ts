@@ -18,7 +18,7 @@ describe('corpus paths', () => {
     });
 
     it('leaves out the conformance cases, which are not submissions', () => {
-      expect(inCorpus('conformance/cases/reject-zip-empty/archive.r49')).toBe(false);
+      expect(inCorpus('conformance/cases/reject-archive-a-file/archive.r49')).toBe(false);
       expect(inCorpus('west-yard.r49')).toBe(false);
     });
 
@@ -74,7 +74,7 @@ describe('corpus paths', () => {
 
     it('refuses depths the layout does not define', () => {
       // No flat submissions, and no per-layout directory: an .r49 is already a
-      // self-contained zip, so a directory holding exactly one file buys a
+      // self-contained folder, so a directory holding exactly one archive buys a
       // level of nesting for nothing.
       expect(scopeOf('archives/west-yard.r49')).toBe('unknown');
       expect(scopeOf('archives/alice/yard/west.r49')).toBe('unknown');
@@ -124,7 +124,7 @@ describe('corpus paths', () => {
       expect(codes(findings)).toEqual(['path/shape']);
     });
 
-    it('accepts a folder archive as it accepts a zip', () => {
+    it('accepts a folder archive at archives/<handle>/<slug>.r49', () => {
       expect(checkPath('archives/alice/west-yard.r49', 'alice')).toEqual([]);
       expect(codes(checkPath('archives/bob/west-yard.r49', 'alice'))).toEqual(['path/owner']);
     });

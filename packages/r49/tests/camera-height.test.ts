@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { expect } from '../../../scripts/test/expect.ts';
-import { R49Archive } from '../src/index.ts';
+import { R49Archive, memoryFiles } from '../src/index.ts';
 import type { ManifestData } from '../src/index.ts';
 
 /**
@@ -27,6 +27,15 @@ function manifest(calibration: Record<string, unknown>): ManifestData {
   } as unknown as ManifestData;
 }
 
+/** Saves `data` into memory and loads it back. */
+async function saved(data: ManifestData): Promise<R49Archive> {
+  const files = new Map<string, Uint8Array>();
+  const archive = new R49Archive(memoryFiles(files));
+  archive.setManifest(data);
+  await archive.save();
+  return await R49Archive.load(memoryFiles(files));
+}
+
 /** Two points 100 px apart over 10 mm, at height `z`: 10 px/mm as imaged. */
 const plane = (z: number, px = 100, mm = 10) => [
   cal([0, 0], [0, 0, z]),
@@ -35,9 +44,7 @@ const plane = (z: number, px = 100, mm = 10) => [
 
 describe('the schema accepts the two heights', () => {
   it('round-trips both', async () => {
-    const archive = new R49Archive();
-    archive.setManifest(manifest({ points: plane(0), camera_height_mm: 1150, reference_height_mm: 85 }));
-    const loaded = await R49Archive.load(await archive.export());
+    const loaded = await saved(manifest({ points: plane(0), camera_height_mm: 1150, reference_height_mm: 85 }));
     const { calibration } = loaded.getManifest().layout;
     expect(calibration.camera_height_mm).toBe(1150);
     expect(calibration.reference_height_mm).toBe(85);
@@ -52,14 +59,8 @@ describe('the schema accepts the two heights', () => {
    * afterwards. If this fails, a `.default()` has crept in.
    */
   it('does not inject either key into an archive that lacked them', async () => {
-    const archive = new R49Archive();
-    archive.setManifest(manifest({ points: plane(0) }));
-    const json = new TextDecoder().decode(
-      await (await R49Archive.load(await archive.export())).export().then(async bytes => {
-        const reloaded = await R49Archive.load(bytes);
-        return new TextEncoder().encode(JSON.stringify(reloaded.getManifest()));
-      }),
-    );
+    const once = await saved(manifest({ points: plane(0) }));
+    const json = JSON.stringify((await saved(once.getManifest())).getManifest());
     expect(json).not.toContain('camera_height_mm');
     expect(json).not.toContain('reference_height_mm');
   });
@@ -76,7 +77,7 @@ describe('the unknown-key refusal is worded for the person who meets it', () => 
    * caller words its own message from the rule id (rails49/r49#17).
    */
   it('names the key, the likely cause, and the fix', () => {
-    const archive = new R49Archive();
+    const archive = new R49Archive(memoryFiles());
     let message = '';
     try {
       archive.setManifest(manifest({ points: [], invented_by_a_newer_build: 7 }));
@@ -92,7 +93,7 @@ describe('the unknown-key refusal is worded for the person who meets it', () => 
   });
 
   it('mentions neither the editor nor the app', () => {
-    const archive = new R49Archive();
+    const archive = new R49Archive(memoryFiles());
     let message = '';
     try {
       archive.setManifest(manifest({ points: [], invented_by_a_newer_build: 7 }));
@@ -103,7 +104,7 @@ describe('the unknown-key refusal is worded for the person who meets it', () => 
   });
 
   it('gives the dotted path, so a nested key is findable', () => {
-    const archive = new R49Archive();
+    const archive = new R49Archive(memoryFiles());
     let message = '';
     try {
       archive.setManifest(manifest({ points: [], focal_length_mm: 24 }));
@@ -116,7 +117,7 @@ describe('the unknown-key refusal is worded for the person who meets it', () => 
   it('leaves every other validation failure alone', () => {
     // Rewording a type error as "get a newer version" would send the reader
     // to the wrong place entirely.
-    const archive = new R49Archive();
+    const archive = new R49Archive(memoryFiles());
     let message = '';
     try {
       archive.setManifest(manifest({ points: [], camera_height_mm: 'tall' }));

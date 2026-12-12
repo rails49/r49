@@ -62,7 +62,7 @@ export function archiveOf(path: string): string {
 /**
  * The archives among `paths` the validator judges, sorted and each named once:
  * the corpus's folder archives, a folder named for any file inside it, and any
- * zip under `archives/`, so that it can be refused.
+ * file named `*.r49` under `archives/`, so that it can be refused.
  */
 export function corpusArchives(paths: readonly string[]): string[] {
   const archives = paths
@@ -142,17 +142,4 @@ export function checkPath(path: string, author: string | null): Finding[] {
   }
 
   return findings;
-}
-
-/** Refuses a zip at `archives/<handle>/<slug>.r49` under `path/shape`. */
-export function refuseZipInCorpus(path: string): Finding[] {
-  if (scopeOf(path) !== 'archives') return [];
-  return [
-    {
-      code: 'path/shape',
-      message:
-        `${path} is a zip. The corpus stores an archive as a folder. Delete the zip and ` +
-        `unpack it to a folder of that name, with manifest.json and the images at its root.`,
-    },
-  ];
 }

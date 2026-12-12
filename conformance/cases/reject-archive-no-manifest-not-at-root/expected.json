@@ -1,5 +1,5 @@
 {
-  "description": "manifest.json in a folder, not at the zip's root.",
+  "description": "manifest.json in a subfolder, not at the archive's root.",
   "result": "reject",
   "rule": "archive/no-manifest"
 }

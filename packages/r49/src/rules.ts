@@ -15,11 +15,7 @@
  * Ids are append-only. Renaming one breaks every conformance case that names it.
  */
 export const FORMAT_RULES = [
-  /** The bytes are empty. */
-  'archive/empty',
-  /** The bytes are not a readable zip. */
-  'archive/not-zip',
-  /** The archive holds no `manifest.json`. */
+  /** The archive holds no `manifest.json` at its root, or is a file and not a folder. */
   'archive/no-manifest',
   /** `manifest.json` is not valid JSON. */
   'manifest/not-json',
@@ -100,9 +96,9 @@ export class R49Error extends Error {
   }
 }
 
-/** One way the manifest and the zip disagree about which images an archive holds. */
+/** One way the manifest and the files disagree about which images an archive holds. */
 export interface ImageMismatch {
   readonly rule: 'images/missing' | 'images/orphan';
-  /** The manifest filename, or the zip entry, the disagreement is about. */
+  /** The manifest filename, or the file, the disagreement is about. */
   readonly filename: string;
 }

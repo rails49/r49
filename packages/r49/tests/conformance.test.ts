@@ -1,50 +1,25 @@
 import { describe, it } from 'node:test';
 import { expect } from '../../../scripts/test/expect.ts';
 import { fileURLToPath } from 'node:url';
-import { FORMAT_RULES, R49Archive, getDPT, getDPTResidual } from './r49.ts';
+import { statSync } from 'node:fs';
+import { FORMAT_RULES, R49Archive, getDPT, getDPTResidual, memoryFiles } from './r49.ts';
 import type { ManifestData } from '../src/index.ts';
-import type { ArchiveExpected, Files, TrackExpected } from './conformance.ts';
-import {
-  disagreements,
-  isReadableZip,
-  judge,
-  judgeArchive,
-  readCases,
-  trackDisagreements,
-  unpack,
-  withoutImageMismatches,
-} from './conformance.ts';
-import { serve } from './http-server.ts';
+import type { ArchiveExpected, TrackExpected } from './conformance.ts';
+import { disagreements, judge, judgeArchive, readCases, trackDisagreements } from './conformance.ts';
 
 /**
  * Every case in `conformance/cases/`, run through this package. Cases assert
  * an outcome — accept or reject, the rule id, DPT, residual and image
  * mismatches — and never a message: the id is the contract, the wording is not.
- * This package reads a folder only through its base URL, so a folder case runs
- * over a local HTTP server, and so does each readable zip case, unpacked.
+ * An archive case is read from its folder on disk through `folderFiles`.
  */
 
 const CASES = fileURLToPath(new URL('../../../conformance/cases/', import.meta.url));
 const cases = readCases(CASES);
 
-async function disagreementsOverUrl(expected: ArchiveExpected, files: Files): Promise<string[]> {
-  const server = await serve(files);
-  try {
-    return disagreements(withoutImageMismatches(expected), await judgeArchive(server.url));
-  } finally {
-    await server.close();
-  }
-}
-
 describe('conformance cases', () => {
   for (const c of cases) {
     const { input } = c;
-    if (input.kind === 'folder') {
-      it(`${c.name}, over a URL`, async () => {
-        expect(await disagreementsOverUrl(c.expected as ArchiveExpected, input.files)).toEqual([]);
-      });
-      continue;
-    }
     it(c.name, async () => {
       if (input.kind === 'track') {
         expect(trackDisagreements(c.expected as TrackExpected, input.tracks)).toEqual([]);
@@ -52,16 +27,12 @@ describe('conformance cases', () => {
         expect(disagreements(c.expected as ArchiveExpected, await judge(input))).toEqual([]);
       }
     });
-    if (input.kind === 'archive' && isReadableZip(c)) {
-      it(`${c.name}, over a URL`, async () => {
-        expect(await disagreementsOverUrl(c.expected as ArchiveExpected, await unpack(input.bytes))).toEqual([]);
-      });
-    }
   }
 
-  it('hold a folder case and a readable zip case', () => {
-    expect(cases.some(c => c.input.kind === 'folder')).toBe(true);
-    expect(cases.some(isReadableZip)).toBe(true);
+  it('hold an archive.r49 that is a file, not a folder, and refuse it', () => {
+    const files = cases.filter(c => c.input.kind === 'archive' && statSync(c.input.path).isFile());
+    expect(files.length > 0).toBe(true);
+    expect(files.map(c => c.expected).filter(e => !('rule' in e) || e.rule !== 'archive/no-manifest')).toEqual([]);
   });
 
   const verdicts = cases.flatMap(c => (c.input.kind === 'track' ? [] : [c.expected as ArchiveExpected]));
@@ -87,7 +58,7 @@ describe('conformance cases', () => {
 });
 
 /**
- * The writer's side of the contract: whatever `export()` writes is an archive
+ * The writer's side of the contract: whatever `save()` writes is an archive
  * every reader accepts, with the DPT and residual it was written with.
  */
 describe('archives the writer produces pass as cases', () => {
@@ -97,19 +68,16 @@ describe('archives the writer produces pass as cases', () => {
     world: { x: world[0], y: world[1], z: world[2] },
   });
 
-  const written: Array<[string, () => Promise<InstanceType<typeof R49Archive>>]> = [
-    ['an empty archive', async () => {
-      const archive = new R49Archive();
+  const written: Array<[string, (archive: InstanceType<typeof R49Archive>) => Promise<void>]> = [
+    ['an empty archive', async archive => {
       archive.setManifest({
         version: 4,
         id: 'aBcDeFgHiJk',
         layout: { scale: 'HO' },
         camera: { resolution: { width: 1920, height: 1080 } },
       } as ManifestData);
-      return archive;
     }],
-    ['a labeled, calibrated archive with a camera height', async () => {
-      const archive = new R49Archive();
+    ['a labeled, calibrated archive with a camera height', async archive => {
       archive.setManifest({
         version: 4,
         id: 'aBcDeFgHiJk',
@@ -133,23 +101,20 @@ describe('archives the writer produces pass as cases', () => {
         { id: 'b', class: 'stock.loco', p0: { x: 1, y: 2 }, p1: { x: 3, y: 4 }, provenance: 'corrected', proposed_by: 'v1' },
       );
       archive.getManifest().images[1].labeled_complete = true;
-      return archive;
-    }],
-    ['the frozen v4 archive, re-exported', async () => {
-      const { readFile } = await import('node:fs/promises');
-      return await R49Archive.load(await readFile(`${CASES}/format-v4/archive.r49`));
     }],
   ];
 
   for (const [what, build] of written) {
     it(what, async () => {
-      const archive = await build();
-      const bytes = await archive.export();
+      const files = new Map<string, Uint8Array>();
+      const archive = new R49Archive(memoryFiles(files));
+      await build(archive);
+      await archive.save();
       const manifest = archive.getManifest();
       expect(
         disagreements(
           { result: 'accept', dpt: getDPT(manifest), residual: getDPTResidual(manifest), tolerance: 0 },
-          await judgeArchive(bytes),
+          await judgeArchive(memoryFiles(files)),
         ),
       ).toEqual([]);
     });
