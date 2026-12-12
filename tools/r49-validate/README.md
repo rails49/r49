@@ -39,8 +39,8 @@ Only paths under `archives/`, the corpus, are judged. Any other
 path is skipped with a note on stderr: the cases under `conformance/` break
 format rules on purpose and are not submissions.
 
-`list` prints the corpus archives, each ending in NUL: every `.r49` zip or
-folder under `archives/`, or, given paths, the archives they are in. A file
+`list` prints the corpus archives, each ending in NUL: every `.r49` folder,
+or file, under `archives/`, or, given paths, the archives they are in. A file
 inside a folder named `*.r49` names that folder, once. The gate and the
 workflows take the corpus from it. The validator, given a file inside a folder
 archive, validates the folder.
@@ -84,9 +84,12 @@ without inventing a value.
 ## What it checks
 
 [FORMAT.md § Corpus rules](../../FORMAT.md#corpus-rules) is the list, by rule
-id; `validate.ts` implements it and `corpus.ts` holds the path rules. An archive
+id; `validate.ts` implements it and `corpus.ts` holds the path rules. Every
+archive is read through `R49Archive.load()`: a folder in the working tree with
+`folderFiles` from `@rails49/r49/folder`, and the corpus at `--base` from git's
+objects with `memoryFiles`. An archive
 `R49Archive.load()` refuses is reported under the id of the format rule it
-breaks (`archive/not-zip`, `manifest/version`, ...), read off the `R49Error`.
+breaks (`archive/no-manifest`, `manifest/version`, ...), read off the `R49Error`.
 Every archive that loads is then checked for `images/missing` and
 `images/orphan`, read off `imageMismatches()`. The corpus rules then block on
 `archive/id-collision`, `images/duplicate`, `images/checked`,

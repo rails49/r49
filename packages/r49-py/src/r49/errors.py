@@ -7,8 +7,6 @@ from dataclasses import dataclass
 from typing import Final, Literal, get_args
 
 FormatRule = Literal[
-    "archive/empty",
-    "archive/not-zip",
     "archive/no-manifest",
     "manifest/not-json",
     "manifest/version",

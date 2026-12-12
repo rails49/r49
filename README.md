@@ -15,7 +15,7 @@ see [Licences](#licences) for which paths are which.
 
 ## What a `.r49` is
 
-One zip, or one folder named `*.r49`, holding `manifest.json` plus the JPEGs it
+One folder named `*.r49`, holding `manifest.json` plus the JPEGs it
 describes. The manifest is schema version 4: the layout's scale, a calibration
 that ties image pixels to real millimetres, sensor points, and — per image — the
 cars, each a two-point span along the centerline of its visible part, carrying a

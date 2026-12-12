@@ -16,8 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@rails49/r49": "workspace:*",
-    "jszip": "^3.10.1"
+    "@rails49/r49": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.9.2",

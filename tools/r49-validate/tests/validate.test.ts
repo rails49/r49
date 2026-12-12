@@ -1,12 +1,15 @@
 import { describe, it } from 'node:test';
 import { expect } from '../../../scripts/test/expect.ts';
-import JSZip from 'jszip';
-import { R49Archive, type ManifestData } from '@rails49/r49';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { R49Archive, memoryFiles, type ManifestData } from '@rails49/r49';
+import { folderFiles } from '@rails49/r49/folder';
 import { RECOMMENDED_DPT } from '../src/guidance.ts';
 import { readContents, validate, type ArchiveInput, type Contents } from '../src/validate.ts';
 
-// Every archive here is built by R49Archive and exported through the real
-// serializer, so the bytes under test are the bytes this project emits. Nothing
+// Every archive here is built by R49Archive and saved through the real writer
+// into a map, so the files under test are the files this project writes. Nothing
 // reads a fixture off disk: a check is only meaningful if the archive that
 // triggers it can be constructed exactly, and a shared fixture tree drifts from
 // the assertions that depend on it.
@@ -43,8 +46,10 @@ interface Build {
   missingImage?: boolean;
 }
 
-async function zipped(path: string, opts: Build = {}): Promise<{ path: string; bytes: Uint8Array }> {
-  const archive = new R49Archive();
+/** A built archive's files, by path from its root. */
+async function folderMap(opts: Build = {}): Promise<Map<string, Uint8Array>> {
+  const files = new Map<string, Uint8Array>();
+  const archive = new R49Archive(memoryFiles(files));
   const count = opts.photos?.length ?? opts.images ?? 1;
   const photos = opts.photos ?? Array.from({ length: count }, aPhoto);
   const filename = (i: number) => opts.filenames?.[i] ?? `img_${i}.jpg`;
@@ -75,44 +80,40 @@ async function zipped(path: string, opts: Build = {}): Promise<{ path: string; b
   if (!opts.missingImage) {
     for (let i = 0; i < count; i++) await archive.addImage(filename(i), photos[i]);
   }
-  if (opts.extraEntry) await archive.addImage(opts.extraEntry, A_JPEG);
-  // addImage appends a manifest entry, so the file would not be an orphan.
-  // Remove the entry again so the zip carries a file nothing names.
-  if (opts.extraEntry) {
-    const manifest = archive.getManifest();
-    manifest.images = manifest.images.filter(img => img.filename !== opts.extraEntry);
-  }
-
-  return { path, bytes: await archive.export() };
+  await archive.save();
+  // Written beside the archive, so that no manifest entry names it.
+  if (opts.extraEntry) files.set(opts.extraEntry, A_JPEG);
+  return files;
 }
 
-/** A built archive stored as a folder: the zip's files, by path from its root. */
+/** An archive at `path` whose files are held in `files`. */
+const at = (path: string, files: Map<string, Uint8Array>): ArchiveInput => ({ path, files: memoryFiles(files) });
+
+/** A built archive at `path`. */
 async function folder(path: string, opts: Build = {}): Promise<ArchiveInput> {
-  const zip = await JSZip.loadAsync((await zipped(path, opts)).bytes);
-  const files = new Map<string, Uint8Array>();
-  for (const file of Object.values(zip.files)) {
-    if (!file.dir) files.set(file.name, await file.async('uint8array'));
-  }
-  return { path, files };
+  return at(path, await folderMap(opts));
 }
+
+/** A manifest's JSON as bytes. */
+const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
 /**
- * An archive that is valid v4 but for its missing `id`, assembled zip-first:
+ * An archive that is valid v4 but for its missing `id`, written by hand:
  * `R49Archive` refuses to hold a manifest without one.
  */
-async function idlessArchive(): Promise<Uint8Array> {
-  const zip = new JSZip();
-  zip.file(
-    'manifest.json',
-    JSON.stringify({
-      version: 4,
-      layout: { scale: 'HO', calibration: { points: CALIBRATED }, sensors: [] },
-      camera: { resolution: { width: 1920, height: 1080 } },
-      images: [{ filename: 'img_0.jpg', labeled_complete: true, labels: [] }],
-    })
-  );
-  zip.file('img_0.jpg', A_JPEG);
-  return await zip.generateAsync({ type: 'uint8array' });
+function idlessArchive(): Map<string, Uint8Array> {
+  return new Map([
+    [
+      'manifest.json',
+      json({
+        version: 4,
+        layout: { scale: 'HO', calibration: { points: CALIBRATED }, sensors: [] },
+        camera: { resolution: { width: 1920, height: 1080 } },
+        images: [{ filename: 'img_0.jpg', labeled_complete: true, labels: [] }],
+      }),
+    ],
+    ['img_0.jpg', A_JPEG],
+  ]);
 }
 
 /** A built archive as the corpus beside, or before, a submission holds it. */
@@ -149,33 +150,24 @@ describe('validate', () => {
       expect(result.scope).toBe('archives');
     });
 
-    it('refuses a zip under archives/', async () => {
-      const result = await reportFor(await zipped('archives/alice/west-yard.r49', { labels: [car()] }));
+    it('reports a .r49 that is a file, not a folder, under archive/no-manifest', async () => {
+      const root = await mkdtemp(join(tmpdir(), 'r49-validate-'));
+      try {
+        const file = join(root, 'west-yard.r49');
+        await writeFile(file, new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+        const result = await reportFor({ path: 'archives/alice/west-yard.r49', files: folderFiles(file) });
 
-      expect(codes(result.errors)).toEqual(['path/shape']);
-      expect(result.errors[0].message).toContain('archives/alice/west-yard.r49 is a zip');
-      expect(result.errors[0].message).toContain('Delete the zip and unpack it to a folder of that name');
-    });
-
-    it('reports bytes that are not a zip under the format rule they break', async () => {
-      const result = await reportFor({
-        path: 'archives/alice/west-yard.r49',
-        bytes: new Uint8Array([1, 2, 3, 4]),
-      });
-
-      expect(codes(result.errors)).toEqual(['archive/not-zip']);
-      // The facts are unknown, not zero — a row still exists for the file.
-      expect(result.images).toBeNull();
-      expect(result.id).toBeNull();
+        expect(codes(result.errors)).toEqual(['archive/no-manifest']);
+        // The facts are unknown, not zero — a row still exists for the file.
+        expect(result.images).toBeNull();
+        expect(result.id).toBeNull();
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
     });
 
     it('reports a manifest that is not v4 under manifest/version', async () => {
-      const zip = new JSZip();
-      zip.file('manifest.json', JSON.stringify({ version: 3 }));
-      const result = await reportFor({
-        path: 'archives/alice/west-yard.r49',
-        bytes: await zip.generateAsync({ type: 'uint8array' }),
-      });
+      const result = await reportFor(at('archives/alice/west-yard.r49', new Map([['manifest.json', json({ version: 3 })]])));
       expect(codes(result.errors)).toEqual(['manifest/version']);
     });
 
@@ -273,10 +265,7 @@ describe('validate', () => {
     });
 
     it('blocks an archive with no id as manifest/schema', async () => {
-      const result = await reportFor({
-        path: 'archives/alice/west-yard.r49',
-        bytes: await idlessArchive(),
-      });
+      const result = await reportFor(at('archives/alice/west-yard.r49', idlessArchive()));
 
       expect(codes(result.errors)).toEqual(['manifest/schema']);
       expect(result.id).toBeNull();
@@ -380,7 +369,7 @@ describe('validate', () => {
       const shots = [aPhoto(), aPhoto()];
       const report = await validate(
         [await folder('archives/alice/new-name.r49', { photos: shots })],
-        // The merge removes the old path, so the corpus beside the submission
+        // Moving the archive removes the old path, so the corpus beside the submission
         // is empty and only the base holds the earlier version.
         { author: 'alice', base: [await contents('archives/alice/old-name.r49', { photos: shots })] }
       );
@@ -462,7 +451,7 @@ describe('validate', () => {
       expect(change?.kind === 'update' && change.layout).toBe(true);
     });
 
-    it('counts what r49-pull counts: a new labeled-complete mark relabels, an empty track list is no layout change', async () => {
+    it('counts a new labeled-complete mark as a relabel, and an empty track list as no layout change', async () => {
       const shot = aPhoto();
       const report = await validate(
         [await folder('archives/alice/west-yard.r49', { photos: [shot], complete: true, tracks: [] })],
@@ -575,22 +564,18 @@ describe('validate', () => {
     });
 
     it('ignores a path with a segment that starts with a dot, and blocks any other stray file', async () => {
-      const input = await folder('archives/alice/west-yard.r49');
-      const files = new Map('files' in input ? input.files : []);
+      const files = await folderMap();
       files.set('.DS_Store', A_JPEG);
       files.set('.git/HEAD', A_JPEG);
       files.set('shots/.DS_Store', A_JPEG);
-      expect((await reportFor({ ...input, files })).errors).toEqual([]);
+      expect((await reportFor(at('archives/alice/west-yard.r49', files))).errors).toEqual([]);
 
       files.set('stray.jpg', A_JPEG);
-      expect(codes((await reportFor({ ...input, files })).errors)).toEqual(['images/orphan']);
+      expect(codes((await reportFor(at('archives/alice/west-yard.r49', files))).errors)).toEqual(['images/orphan']);
     });
 
     it('reports a folder with no manifest under archive/no-manifest', async () => {
-      const result = await reportFor({
-        path: 'archives/alice/west-yard.r49',
-        files: new Map([['img_0.jpg', A_JPEG]]),
-      });
+      const result = await reportFor(at('archives/alice/west-yard.r49', new Map([['img_0.jpg', A_JPEG]])));
       expect(codes(result.errors)).toEqual(['archive/no-manifest']);
     });
 
@@ -620,19 +605,6 @@ describe('validate', () => {
       );
       expect(codes(beside.archives[0].errors)).toEqual(['images/duplicate']);
       expect(beside.archives[0].errors[0].message).toContain('archives/bob/east-yard.r49: img_0.jpg');
-    });
-
-    it('blocks an image shared by a folder archive and a zip, either way round', async () => {
-      const photo = aPhoto();
-      const report = await validate(
-        [
-          await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [photo] }),
-          await zipped('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
-        ],
-        { author: 'alice' }
-      );
-      expect(codes(report.archives[0].errors)).toEqual(['images/duplicate']);
-      expect(codes(report.archives[1].errors)).toEqual(['path/shape', 'images/duplicate']);
     });
 
     it('blocks an id a folder archive in the corpus already has', async () => {
@@ -681,15 +653,15 @@ describe('validate', () => {
     });
 
     it('has each of its files refused under path/shape alone: a file is no archive', async () => {
-      const zip = await zipped('archives/alice/west-yard.r49');
-      for (const input of [
-        { path: 'archives/alice/west-yard.r49/manifest.json', bytes: new TextEncoder().encode('{}') },
-        { path: 'archives/alice/west-yard.r49/img_0.jpg', bytes: A_JPEG },
-        { path: 'archives/alice/west-yard.r49/.gitkeep', bytes: new Uint8Array() },
-        // Even a file there that is a whole valid archive.
-        { path: 'archives/alice/west-yard.r49/inner.r49', bytes: zip.bytes },
+      const archive = await folderMap();
+      for (const path of [
+        'archives/alice/west-yard.r49/manifest.json',
+        'archives/alice/west-yard.r49/img_0.jpg',
+        'archives/alice/west-yard.r49/.gitkeep',
+        // Even a folder there that is a whole valid archive.
+        'archives/alice/west-yard.r49/inner.r49',
       ]) {
-        const result = await reportFor(input);
+        const result = await reportFor(at(path, archive));
         expect(result.scope).toBe('unknown');
         expect(codes(result.errors)).toEqual(['path/shape']);
       }

@@ -1,12 +1,23 @@
 import { describe, it } from 'node:test';
 import { expect } from '../../../scripts/test/expect.ts';
-import JSZip from 'jszip';
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { memoryFiles, type ArchiveFiles } from '@rails49/r49';
+import { folderFiles } from '@rails49/r49/folder';
 import { readerDisagreements, readOutcome, type ReaderOutcome } from '../src/readers.ts';
 
 // A conformance case, so the test does not depend on what the corpus holds.
 const CASE = 'conformance/cases/format-v4/archive.r49';
-const caseBytes = () => readFileSync(new URL(`../../../${CASE}`, import.meta.url));
+const caseFiles = () => folderFiles(fileURLToPath(new URL(`../../../${CASE}`, import.meta.url)));
+
+/** The case's files, with a stray image beside them. */
+function withStray(files: ArchiveFiles): ArchiveFiles {
+  const stray = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  return {
+    ...files,
+    list: async () => [...(await files.list()), 'stray.jpg'],
+    read: async name => (name === 'stray.jpg' ? stray : await files.read(name)),
+  };
+}
 
 const accept = (over: Partial<ReaderOutcome> = {}): ReaderOutcome => ({
   path: CASE,
@@ -20,34 +31,16 @@ const accept = (over: Partial<ReaderOutcome> = {}): ReaderOutcome => ({
 
 describe('what the TypeScript package makes of an archive', () => {
   it('accepts an archive with its DPT and residual', async () => {
-    const outcome = await readOutcome({ path: CASE, bytes: caseBytes() });
+    const outcome = await readOutcome({ path: CASE, files: caseFiles() });
     expect(outcome.result).toBe('accept');
     expect(outcome.rule).toBeNull();
     expect(outcome.dpt).toBeCloseTo(16.5885, 3);
     expect(outcome.residual).toBeCloseTo(5.3452, 3);
   });
 
-  it('reads a folder as it reads the same files zipped, stray image included', async () => {
-    const zip = await JSZip.loadAsync(caseBytes());
-    zip.file('stray.jpg', new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
-    const files = new Map<string, Uint8Array>();
-    for (const file of Object.values(zip.files)) {
-      if (!file.dir) files.set(file.name, await file.async('uint8array'));
-    }
-    const outcome = await readOutcome({ path: 'archives/alice/west.r49', files });
-    expect(outcome.result).toBe('accept');
-    expect(outcome.dpt).toBeCloseTo(16.5885, 3);
-    expect(outcome.residual).toBeCloseTo(5.3452, 3);
-    expect(outcome.imageMismatches).toEqual([{ rule: 'images/orphan', filename: 'stray.jpg' }]);
-  });
-
   it('rejects with the format rule broken, and no fit', async () => {
-    const zip = new JSZip();
-    zip.file('manifest.json', '{');
-    const outcome = await readOutcome({
-      path: 'archives/alice/bad.r49',
-      bytes: await zip.generateAsync({ type: 'uint8array' }),
-    });
+    const files = memoryFiles(new Map([['manifest.json', new TextEncoder().encode('{')]]));
+    const outcome = await readOutcome({ path: 'archives/alice/bad.r49', files });
     expect(outcome).toEqual({
       path: 'archives/alice/bad.r49',
       result: 'reject',
@@ -59,12 +52,7 @@ describe('what the TypeScript package makes of an archive', () => {
   });
 
   it('accepts an archive with a stray image and reports it', async () => {
-    const zip = await JSZip.loadAsync(caseBytes());
-    zip.file('stray.jpg', new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
-    const outcome = await readOutcome({
-      path: CASE,
-      bytes: await zip.generateAsync({ type: 'uint8array' }),
-    });
+    const outcome = await readOutcome({ path: CASE, files: withStray(caseFiles()) });
     expect(outcome.result).toBe('accept');
     expect(outcome.imageMismatches).toEqual([{ rule: 'images/orphan', filename: 'stray.jpg' }]);
   });
@@ -85,8 +73,8 @@ describe('comparing the two readers', () => {
   it('names a different rule on reject', () => {
     const reject = (rule: string) =>
       accept({ result: 'reject', rule, dpt: null, residual: null });
-    expect(readerDisagreements([reject('archive/not-zip')], [reject('archive/no-manifest')])).toEqual([
-      `${CASE}: TypeScript rejects under archive/not-zip, Python under archive/no-manifest`,
+    expect(readerDisagreements([reject('manifest/not-json')], [reject('archive/no-manifest')])).toEqual([
+      `${CASE}: TypeScript rejects under manifest/not-json, Python under archive/no-manifest`,
     ]);
   });
 

@@ -11,14 +11,11 @@ A model railroad, seen from one camera position. An archive holds one. See [FORM
 _Avoid_: scene
 
 **Archive**:
-A `.r49` zip or folder holding one layout's images, calibration, sensors and car labels. See [FORMAT § The archive](FORMAT.md#the-archive).
+A `.r49` folder holding one layout's images, calibration, sensors and car labels. See [FORMAT § The archive](FORMAT.md#the-archive).
 _Avoid_: project, dataset
 
-**Base URL**:
-The URL an archive's files are read from, as `<base>/manifest.json` and `<base>/<filename>`. An archive read this way is a URL archive. See [FORMAT § Format rules](FORMAT.md#format-rules).
-
 **Dot path**:
-A path with a segment that starts with a dot. A folder and a base URL ignore it. A zip does not. See [FORMAT § The archive](FORMAT.md#the-archive).
+A path with a segment that starts with a dot. An archive ignores it. See [FORMAT § The archive](FORMAT.md#the-archive).
 
 **Format**:
 The rules every archive follows, independent of any program that reads or writes one. See [FORMAT.md](FORMAT.md).

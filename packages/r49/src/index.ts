@@ -7,26 +7,14 @@
 // re-export statements.
 
 //── Archive I/O ──────────────────────────────────────────────────────────────
-// Read and write .r49 layout archives (manifest.json + images), from a zip or a
-// base URL, which is how a folder is read here.
+// Read and write .r49 layout archives (manifest.json + images) through
+// anything that lists an archive's files and reads and writes one of them.
+// memoryFiles holds them in a map; `@rails49/r49/folder` exports folderFiles,
+// a folder on disk, for Node.
 // Manifests are validated against the v4 schema on load; invalid input throws
 // an R49Error naming the rule it broke.
 // There is no v3 path: loading anything else fails on the version number.
-export { R49Archive, type ArchiveWriter } from './archive.ts';
-
-//── Merge ────────────────────────────────────────────────────────────────────
-// An update to a corpus archive: a submission with the same id adds images and
-// changes labels, and every image it leaves out stays. labelsChanged and
-// layoutChanged are the merge's comparisons, for a reader that reports an
-// update the way the merge does.
-export {
-  mergeSubmission,
-  labelsChanged,
-  layoutChanged,
-  MergeRefused,
-  type MergeReport,
-  type MergeRefusal,
-} from './merge.ts';
+export { R49Archive, memoryFiles, type ArchiveFiles } from './archive.ts';
 
 //── Rules ────────────────────────────────────────────────────────────────────
 // Every refusal names the rule it broke, by a stable id from one closed set, so

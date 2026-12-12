@@ -1,5 +1,5 @@
 {
-  "description": "Two images name the same file, which the zip does not hold. Each is reported.",
+  "description": "Two images name the same file, which the folder does not hold. Each is reported.",
   "result": "accept",
   "image_mismatches": [
     {

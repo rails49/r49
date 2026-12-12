@@ -1,11 +1,10 @@
 import { describe, it } from 'node:test';
 import { expect } from '../../../scripts/test/expect.ts';
-import JSZip from 'jszip';
-import { R49Archive, R49Error, getDPT, getDPTResidual } from '../src/index.ts';
+import { R49Archive, R49Error, getDPT, getDPTResidual, memoryFiles } from '../src/index.ts';
 import type { ManifestData } from '../src/index.ts';
 
 // One seam: the archive. Every test here drives the package's public interface
-// — build or load an archive, mutate the manifest, export, reload the bytes,
+// — build or load an archive, mutate the manifest, save, load the files again,
 // assert on what comes back. Nothing reaches for a zod schema object, asserts
 // on a parse error's internal shape, or imports a sibling module to check an
 // intermediate: the schemas are deliberately withheld from index.ts so that
@@ -30,21 +29,23 @@ function manifest(overrides: Record<string, unknown> = {}): ManifestData {
 }
 
 /**
- * Round-trip through the real serializer: set, add the images the manifest
- * names, export bytes, load them back.
+ * Round-trip through the real writer: set, add the images the manifest names,
+ * save into a map, load it back.
  */
 async function roundTrip(data: ManifestData): Promise<R49Archive> {
-  const archive = new R49Archive();
+  const files = new Map<string, Uint8Array>();
+  const archive = new R49Archive(memoryFiles(files));
   archive.setManifest(data);
   for (const { filename } of archive.getManifest().images) {
     await archive.addImage(filename, new Uint8Array([0xff, 0xd8]));
   }
-  return await R49Archive.load(await archive.export());
+  await archive.save();
+  return await R49Archive.load(memoryFiles(files));
 }
 
 /** Assert that setting this manifest is rejected, and return the error. */
 function rejection(data: unknown): R49Error {
-  const archive = new R49Archive();
+  const archive = new R49Archive(memoryFiles());
   try {
     archive.setManifest(data as ManifestData);
   } catch (err) {
@@ -217,7 +218,7 @@ describe('R49Archive', () => {
 
   describe('image management', () => {
     it('appends an image with no labels and labeled_complete false', async () => {
-      const archive = new R49Archive();
+      const archive = new R49Archive(memoryFiles());
       archive.setManifest(manifest());
 
       const imgData = new Uint8Array([1, 2, 3]);
@@ -233,7 +234,7 @@ describe('R49Archive', () => {
     });
 
     it('reorders images', () => {
-      const archive = new R49Archive();
+      const archive = new R49Archive(memoryFiles());
       archive.setManifest(manifest({
         images: [
           { filename: '1.jpg', labeled_complete: false, labels: [] },
@@ -250,7 +251,7 @@ describe('R49Archive', () => {
     });
 
     it('removes an image together with its labels', async () => {
-      const archive = new R49Archive();
+      const archive = new R49Archive(memoryFiles());
       archive.setManifest(manifest({
         images: [{ filename: 'a.jpg', labeled_complete: true, labels: [car()] }],
       }));
@@ -262,11 +263,14 @@ describe('R49Archive', () => {
   });
 
   describe('imageMismatches', () => {
-    it('names images on both sides of the manifest–zip difference', () => {
-      // The manifest names one image the zip lacks; the zip holds one the
+    it('names images on both sides of the difference between the manifest and the files', async () => {
+      // The manifest names one image the files lack; the files hold one the
       // manifest does not name.
-      const archive = new R49Archive(new JSZip().file('unnamed.jpg', new Uint8Array([1])));
-      archive.setManifest(manifest({ images: [{ filename: 'absent.jpg' }] }));
+      const text = JSON.stringify(manifest({ images: [{ filename: 'absent.jpg' }] }));
+      const archive = await R49Archive.load(memoryFiles(new Map([
+        ['manifest.json', new TextEncoder().encode(text)],
+        ['unnamed.jpg', new Uint8Array([1])],
+      ])));
 
       expect(archive.imageMismatches()).toEqual([
         { rule: 'images/missing', filename: 'absent.jpg' },
@@ -275,7 +279,7 @@ describe('R49Archive', () => {
     });
 
     it('is empty for an archive built through the writer', async () => {
-      const archive = new R49Archive();
+      const archive = new R49Archive(memoryFiles());
       archive.setManifest(manifest());
       await archive.addImage('a.jpg', new Uint8Array([1]));
       expect(archive.imageMismatches()).toEqual([]);
@@ -289,7 +293,7 @@ describe('R49Archive', () => {
     });
 
     it('refuses to add an image at a filename the format refuses, and changes nothing', async () => {
-      const archive = new R49Archive();
+      const archive = new R49Archive(memoryFiles());
       archive.setManifest(manifest());
       for (const filename of ['/a.jpg', '../a.jpg', 'images/../a.jpg', '', './a.jpg', 'a/./b.jpg', 'a//b.jpg', 'a/']) {
         await expect(archive.addImage(filename, new Uint8Array([1]))).rejects.toMatchObject({
@@ -305,14 +309,14 @@ describe('R49Archive', () => {
   // package does.
   describe('archive id', () => {
     it('never overwrites an existing id, however many times it is written', async () => {
-      const archive = new R49Archive();
+      const files = new Map<string, Uint8Array>();
+      const archive = new R49Archive(memoryFiles(files));
       archive.setManifest(manifest());
 
-      // Three writes, as the download fallback writes a freshly-named file on
-      // every save.
-      await archive.export();
-      await archive.export();
-      const loaded = await R49Archive.load(await archive.export());
+      await archive.save();
+      await archive.save();
+      await archive.save();
+      const loaded = await R49Archive.load(memoryFiles(files));
 
       expect(loaded.getManifest().id).toBe('aBcDeFgHiJk');
     });

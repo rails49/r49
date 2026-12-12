@@ -1,6 +1,6 @@
 # rails49-r49
 
-Reads `.r49` railroad layout archives in Python: a zip or a folder holding a
+Reads `.r49` railroad layout archives in Python: a folder holding a
 `manifest.json` plus the layout photographs it describes, one file at a time. The format is defined in
 [FORMAT.md](https://github.com/rails49/r49/blob/main/FORMAT.md); this package is a
 reader of it, and agrees with the TypeScript package
@@ -26,7 +26,7 @@ in code. The sdist holds a copy of the file in place of the link.
 ```python
 import r49
 
-archive = r49.load("layout.r49")          # a zip's path or bytes, a folder's path, or a base URL
+archive = r49.load("layout.r49")          # a folder's path
 manifest = archive.manifest
 print(manifest.layout.name, manifest.layout.scale)
 
@@ -46,20 +46,15 @@ A refusal is an `r49.R49Error` whose `rule` is the format rule id broken, such
 as `manifest/unknown-key`. The id is the contract; the message is not. An
 archive whose images and manifest disagree still loads; `image_mismatches()`
 lists each disagreement under `images/missing` or `images/orphan`.
-`r49.parse_manifest` reads a bare `manifest.json`, which is exempt from the zip
-and image rules.
+`r49.parse_manifest` reads a bare `manifest.json`, which is exempt from
+`archive/no-manifest` and the image rules.
 
 `load` reads the manifest and no image, and the archive keeps no file open, so
 there is nothing to close. `image` returns bytes, or `None` when the file is
-absent, its name would leave the archive, or a folder or base URL ignores it. A
-damaged image in a zip raises `archive/not-zip` when it is read.
-
-A base URL is read as `<base>/manifest.json` and `<base>/<filename>`, with each
-path segment percent-encoded. It ignores a path with a segment that starts with a
-dot, as a folder does: `image` returns `None` and makes no request. A 404 means
-the file is absent. Any other failure raises something other than an `R49Error`,
-because it is no verdict on the archive. A URL cannot be listed, so `entries()` is
-`manifest.json` and the names in the manifest, and `image_mismatches()` is empty.
+absent, its name would leave the archive, or it has a path segment that starts
+with a dot, which a folder ignores. A path that is a file, not a folder, is
+refused as `archive/no-manifest`. A path that does not exist raises
+`FileNotFoundError`, which is no verdict on an archive.
 
 A car label's `class` is `class_` in Python; the manifest key stays `class`.
 

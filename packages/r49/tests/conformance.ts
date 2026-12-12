@@ -1,13 +1,14 @@
-import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
-import JSZip from 'jszip';
-import type { ImageMismatch, Point, Track } from '../src/index.ts';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ArchiveFiles, ImageMismatch, Point, Track } from '../src/index.ts';
 import {
   R49Archive,
   R49Error,
+  folderFiles,
   getDPT,
   getDPTResidual,
   headingAt,
+  memoryFiles,
   nearestOnTrack,
   pointAt,
   segment,
@@ -51,14 +52,11 @@ export type Outcome =
 
 /** One case, read from its directory. */
 export type Case =
-  | { name: string; input: { kind: 'archive' | 'manifest'; bytes: Uint8Array }; expected: ArchiveExpected }
-  | { name: string; input: { kind: 'folder'; files: Files }; expected: ArchiveExpected }
+  | { name: string; input: { kind: 'archive'; path: string }; expected: ArchiveExpected }
+  | { name: string; input: { kind: 'manifest'; bytes: Uint8Array }; expected: ArchiveExpected }
   | { name: string; input: { kind: 'track'; tracks: Track[] }; expected: TrackExpected };
 
-/** The files of an archive in a folder, by path from its root. */
-export type Files = Record<string, Uint8Array>;
-
-type InputKind = Exclude<Case['input']['kind'], 'folder'>;
+type InputKind = Case['input']['kind'];
 
 /** Every case under `root`, in name order. */
 export function readCases(root: string): Case[] {
@@ -77,52 +75,15 @@ export function readCase(root: string, name: string): Case {
     throw new Error(`case ${name}: holds ${inputs.length} of archive.r49, manifest.json and track.json, not exactly one`);
   }
   const kind = inputs[0];
-  if (kind === 'archive' && statSync(join(dir, INPUT_FILE[kind])).isDirectory()) {
-    const files = readFolder(join(dir, INPUT_FILE[kind]));
-    return { name, input: { kind: 'folder', files }, expected: readExpected(dir) as ArchiveExpected };
-  }
-  const bytes = new Uint8Array(readFileSync(join(dir, INPUT_FILE[kind])));
-  const expected = readExpected(dir);
+  const path = join(dir, INPUT_FILE[kind]);
+  const expected = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8'));
+  if (kind === 'archive') return { name, input: { kind, path }, expected: expected as ArchiveExpected };
+  const bytes = new Uint8Array(readFileSync(path));
   if (kind === 'track') {
     const { tracks } = JSON.parse(new TextDecoder().decode(bytes)) as { tracks: Track[] };
     return { name, input: { kind, tracks }, expected: expected as TrackExpected };
   }
   return { name, input: { kind, bytes }, expected: expected as ArchiveExpected };
-}
-
-function readExpected(dir: string): unknown {
-  return JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8'));
-}
-
-function readFolder(root: string): Files {
-  const paths = readdirSync(root, { recursive: true, encoding: 'utf8' });
-  const files = paths.filter(path => statSync(join(root, path)).isFile());
-  return Object.fromEntries(files.map(path => [path.split(sep).join('/'), new Uint8Array(readFileSync(join(root, path)))]));
-}
-
-/** Whether a case's zip can be read at all, and so can take another form. */
-export function isReadableZip(c: Case): boolean {
-  if (c.input.kind !== 'archive') return false;
-  const expected = c.expected as ArchiveExpected;
-  return !(expected.result === 'reject' && ['archive/empty', 'archive/not-zip'].includes(expected.rule));
-}
-
-/** A readable zip's files, as a folder or a server would hold them. */
-export async function unpack(bytes: Uint8Array): Promise<Files> {
-  const zip = await JSZip.loadAsync(bytes);
-  const files: Files = {};
-  for (const entry of Object.values(zip.files)) {
-    if (!entry.dir) files[entry.name] = await entry.async('uint8array');
-  }
-  return files;
-}
-
-/**
- * What a URL must agree with: FORMAT.md exempts it from both image rules, so it
- * reports no image mismatch whatever the archive holds.
- */
-export function withoutImageMismatches(expected: ArchiveExpected): ArchiveExpected {
-  return expected.result === 'accept' ? { ...expected, image_mismatches: [] } : expected;
 }
 
 const INPUT_FILE: Record<InputKind, string> = {
@@ -131,20 +92,23 @@ const INPUT_FILE: Record<InputKind, string> = {
   track: 'track.json',
 };
 
-/** Run an archive or manifest case's input through the package. */
-export async function judge(input: { kind: 'archive' | 'manifest'; bytes: Uint8Array }): Promise<Outcome> {
-  const bytes = input.kind === 'archive' ? input.bytes : await wrapManifest(input.bytes);
-  return await judgeArchive(bytes);
+/**
+ * Run an archive or manifest case's input through the package. An archive is
+ * read from its folder on disk.
+ */
+export async function judge(input: { kind: 'archive'; path: string } | { kind: 'manifest'; bytes: Uint8Array }): Promise<Outcome> {
+  return await judgeArchive(input.kind === 'archive' ? folderFiles(input.path) : wrapManifest(input.bytes));
 }
 
 /**
- * Load archive bytes or a base URL and report the outcome. A refusal is an R49Error; anything
- * else thrown is a bug in the package, not a verdict, and propagates.
+ * Load an archive from its files and report the outcome. A refusal is an
+ * R49Error; anything else thrown is a bug in the package, not a verdict, and
+ * propagates.
  */
-export async function judgeArchive(source: Uint8Array | string): Promise<Outcome> {
+export async function judgeArchive(files: ArchiveFiles): Promise<Outcome> {
   let archive: InstanceType<typeof R49Archive>;
   try {
-    archive = await R49Archive.load(source);
+    archive = await R49Archive.load(files);
   } catch (err) {
     if (err instanceof R49Error) return { result: 'reject', rule: err.rule };
     throw err;
@@ -160,19 +124,18 @@ export async function judgeArchive(source: Uint8Array | string): Promise<Outcome
 
 /**
  * This package parses manifests only inside an archive, so a bare manifest is
- * zipped as `manifest.json` beside a placeholder for every image it names —
- * which keeps `images/missing` and `images/orphan`, the rules a bare manifest
- * is exempt from, out of the verdict. The names are read leniently: if the
- * bytes are not JSON there are no placeholders, and the package refuses the
- * manifest before it looks at images.
+ * held in memory as `manifest.json` beside a placeholder for every image it
+ * names — which keeps `images/missing` and `images/orphan`, the rules a bare
+ * manifest is exempt from, out of the verdict. The names are read leniently:
+ * if the bytes are not JSON there are no placeholders, and the package refuses
+ * the manifest before it looks at images.
  */
-async function wrapManifest(bytes: Uint8Array): Promise<Uint8Array> {
-  const zip = new JSZip();
-  zip.file('manifest.json', bytes);
+function wrapManifest(bytes: Uint8Array): ArchiveFiles {
+  const files = new Map([['manifest.json', bytes]]);
   for (const filename of namedImages(bytes)) {
-    if (filename !== 'manifest.json') zip.file(filename, new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    if (filename !== 'manifest.json') files.set(filename, new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
   }
-  return await zip.generateAsync({ type: 'uint8array' });
+  return memoryFiles(files);
 }
 
 function namedImages(bytes: Uint8Array): string[] {

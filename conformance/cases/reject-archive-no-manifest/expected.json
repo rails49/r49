@@ -1,5 +1,5 @@
 {
-  "description": "A zip holding an image and no manifest.json.",
+  "description": "A folder holding an image and no manifest.json.",
   "result": "reject",
   "rule": "archive/no-manifest"
 }

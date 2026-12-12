@@ -7,7 +7,7 @@ in [GLOSSARY.md](GLOSSARY.md).
 It holds two kinds of rule, kept apart on purpose:
 
 * **[Format rules](#format-rules)** say what an archive is. They hold for every
-  archive, inside the corpus and outside it. A zip or folder that breaks one is
+  archive, inside the corpus and outside it. A folder that breaks one is
   not a valid archive. A reader refuses it, except under the two image rules, which a
   reader reports.
 * **[Corpus rules](#corpus-rules)** say what this repository accepts. They sit
@@ -21,11 +21,8 @@ This document is licensed [CC BY 4.0](LICENSE), like the archives it describes.
 
 ## The archive
 
-An archive is a zip file or a folder named `*.r49`, with the same contents and
-the same rules: adding an image to a folder does not rewrite the whole archive,
-and any static HTTP server can serve its files one at a time. `version` stays 4
-in both ([ADR 0008](docs/adr/0008-v4-only-and-optional-fields-add-no-version.md)).
-At its root an archive holds:
+An archive is a folder named `*.r49`. Adding an image to it does not rewrite
+the whole archive. At its root an archive holds:
 
 * `manifest.json`: the manifest, UTF-8 JSON with no byte-order mark, described below.
 * The images, JPEG in practice, each at the path its `images[].filename` names.
@@ -33,13 +30,12 @@ At its root an archive holds:
 Nothing else. Every image the manifest names is in the archive, and every file
 in the archive other than `manifest.json` is an image the manifest names.
 
-A folder ignores any path with a segment that starts with a dot, so `.DS_Store`,
-`images/.DS_Store` and `.git/config` report no `images/orphan`. A manifest that
-names such a path reports `images/missing` in a folder. A zip ignores nothing: a
-dot file in a zip is `images/orphan` unless the manifest names it.
+An archive ignores any path with a segment that starts with a dot, so
+`.DS_Store`, `images/.DS_Store` and `.git/config` report no `images/orphan`. A
+manifest that names such a path reports `images/missing`.
 
-A writer of a folder writes the images first and `manifest.json` last, by rename,
-so that a reader never finds a manifest naming an image not yet written.
+A writer writes the images first and `manifest.json` last, by rename, so that a
+reader never finds a manifest naming an image not yet written.
 
 One archive is one layout seen from one camera position. Calibration and
 sensors belong to the layout, not to an image, so every image in an archive
@@ -279,15 +275,13 @@ more than one rule, which one is reported is not specified.
 
 | Rule id | The archive is refused because |
 | :--- | :--- |
-| `archive/empty` | the bytes of a zip are empty. A zip only. |
-| `archive/not-zip` | the bytes of a zip are not a readable zip. A zip only. |
-| `archive/no-manifest` | the archive has no `manifest.json` at its root, whether a zip or a folder. |
+| `archive/no-manifest` | the archive has no `manifest.json` at its root, or is a file and not a folder. |
 | `manifest/not-json` | `manifest.json` is not UTF-8 JSON: it does not parse, holds a byte that is not UTF-8, or starts with a byte-order mark. |
 | `manifest/version` | `version` is not 4, including a manifest that is not a JSON object. |
 | `manifest/unknown-key` | an object holds a key this document does not define. |
 | `manifest/duplicate-id` | two sensors, or two labels in one image, share an `id`. |
 | `manifest/provenance` | a label's `provenance` is missing or not one of the three, or `proposed_by` is present on `human`, or missing or empty on `proposed` or `corrected`. |
-| `manifest/filename` | an image's `filename` starts with `/` or has a path segment that is empty, `.` or `..`, in a zip, a folder or a bare manifest. |
+| `manifest/filename` | an image's `filename` starts with `/` or has a path segment that is empty, `.` or `..`, in an archive or a bare manifest. |
 | `manifest/schema` | any other field is missing, has the wrong type or is out of range: no `scale`, an unknown scale name, no `id` or an empty one, a `camera_height_mm` of 0 or below, a non-integer resolution, a track of one node or with two consecutive nodes at one position, a node with no `heading`, a track whose last click is `straight`, a number too large to be finite such as `1e999`. |
 
 Two rules are about the images, and a reader reports them instead of refusing
@@ -300,19 +294,7 @@ under its rule id:
 | `images/orphan` | the archive holds a file other than `manifest.json` that no image names. |
 
 A reader that parses a manifest on its own, without an archive, applies every rule
-except `archive/empty`, `archive/not-zip`, `archive/no-manifest`,
-`images/missing` and `images/orphan`.
-
-A reader may read an archive through a base URL, as `<base>/manifest.json` and
-`<base>/<filename>` with each path segment percent-encoded. It applies every rule
-except `archive/empty`, `archive/not-zip`, `images/missing` and `images/orphan`:
-a URL cannot be listed, and checking every image takes one request each. A 404
-means the file is absent, so no manifest is `archive/no-manifest`. Any other HTTP
-or network failure is no verdict on the archive and reports no rule.
-
-It ignores a path with a segment that starts with a dot, as a folder does, so the
-file is absent and the reader makes no request for it. `manifest.json` is
-unaffected. A manifest that names such a path still passes `manifest/filename`.
+except `archive/no-manifest`, `images/missing` and `images/orphan`.
 
 ## Scales and gauge
 
@@ -427,7 +409,7 @@ A submission under `archives/<handle>/` is refused, with the id shown, unless:
 | `images/checked` | Every checked point lies inside its image: `0 ≤ x ≤ width` and `0 ≤ y ≤ height` of `camera.resolution`. |
 | `labels/provenance` | No label is `proposed` in an image not labeled complete. Marking an image complete confirms every label in it, proposals included. |
 | `labels/class` | Every label's `class` is in the [vocabulary](#the-vocabulary). |
-| `path/shape` | The archive is a folder at `archives/<handle>/<slug>.r49`. A zip there is refused. A file inside a folder archive is part of that archive. |
+| `path/shape` | The archive is a folder at `archives/<handle>/<slug>.r49`. A file inside it is part of that archive. |
 | `path/slug` | The folder name is lowercase letters, digits and single hyphens, then `.r49`. |
 | `path/owner` | `<handle>` is the GitHub handle of whoever submits it. |
 

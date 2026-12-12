@@ -1,17 +1,16 @@
 import { createHash } from 'node:crypto';
-import JSZip from 'jszip';
 import {
   R49Archive,
   R49Error,
   getDPT,
   getDPTResidual,
   isKnownClass,
-  labelsChanged,
-  layoutChanged,
+  type ArchiveFiles,
   type Image,
+  type Layout,
   type ManifestData,
 } from '@rails49/r49';
-import { checkPath, insideFolderArchive, refuseZipInCorpus, scopeOf } from './corpus.ts';
+import { checkPath, insideFolderArchive, scopeOf } from './corpus.ts';
 import { obliquityOf, pointsOffReferencePlane } from './geometry.ts';
 import { RECOMMENDED_DPT } from './guidance.ts';
 import { isOk, type ArchiveReport, type Change, type Finding, type Report } from './report.ts';
@@ -20,35 +19,25 @@ import { isOk, type ArchiveReport, type Change, type Finding, type Report } from
  * What CI asserts about a corpus submission — FORMAT.md § Corpus rules, its
  * blocking rules and its warnings — over archives already read into memory.
  *
- * Pure by construction: bytes in, report out, no filesystem and no process.
- * `cli.ts` does the reading and the exiting. That is what lets every check be
+ * Pure by construction: archives' files in, report out, no process. `cli.ts`
+ * says where the files are and does the exiting. That is what lets every check be
  * tested against a purpose-built archive rather than against a fixture tree
  * someone has to keep in sync.
  */
 
-/**
- * One archive to examine, with the repo-relative path it sits at: a zip's bytes,
- * or a folder's files by path from its root.
- */
-export type ArchiveInput =
-  | { readonly path: string; readonly bytes: Uint8Array }
-  | { readonly path: string; readonly files: ReadonlyMap<string, Uint8Array> };
+/** One archive to examine: the repo-relative path it sits at, and its files. */
+export interface ArchiveInput {
+  readonly path: string;
+  readonly files: ArchiveFiles;
+}
 
 /**
- * Loads an archive, a zip or a folder. A folder ignores any path with a segment
- * that starts with a dot, as FORMAT.md says.
+ * Loads an archive through `@rails49/r49`.
  *
  * @throws An `R49Error` naming the format rule the archive breaks.
  */
 export async function loadArchive(input: ArchiveInput): Promise<R49Archive> {
-  if ('bytes' in input) return await R49Archive.load(input.bytes);
-  const zip = new JSZip();
-  for (const [name, bytes] of input.files) {
-    if (!name.split('/').some(segment => segment.startsWith('.'))) zip.file(name, bytes);
-  }
-  const archive = new R49Archive(zip);
-  await archive.readAndValidateManifest();
-  return archive;
+  return await R49Archive.load(input.files);
 }
 
 export interface ValidateOptions {
@@ -127,7 +116,7 @@ function facts(
 }
 
 /**
- * `images/missing` and `images/orphan` — the manifest and the zip must name the
+ * `images/missing` and `images/orphan` — the manifest and the files must name the
  * same images, both ways. Format rules, but `load()` reports them rather than
  * refusing, so they are checked here.
  */
@@ -435,6 +424,38 @@ function compareWithBase(
   return { change, warnings };
 }
 
+/**
+ * Whether two manifest entries for one image differ in their labels or
+ * `labeled_complete`, whatever their key order.
+ */
+function labelsChanged(before: Image, after: Image): boolean {
+  const labelsOf = ({ labeled_complete, labels }: Image) => ({ labeled_complete, labels });
+  return canonical(labelsOf(before)) !== canonical(labelsOf(after));
+}
+
+/**
+ * Whether two layouts differ in their calibration, sensors, tracks or scale,
+ * whatever their key order. No tracks and an empty list of tracks are the same.
+ */
+function layoutChanged(before: Layout, after: Layout): boolean {
+  const layoutOf = ({ calibration, sensors, tracks, scale }: Layout) => ({
+    calibration,
+    sensors,
+    tracks: tracks ?? [],
+    scale,
+  });
+  return canonical(layoutOf(before)) !== canonical(layoutOf(after));
+}
+
+/** A parsed manifest value as JSON with every object's keys sorted. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)))
+      : v
+  );
+}
+
 /** Validate a set of submitted archives. */
 export async function validate(
   submitted: readonly ArchiveInput[],
@@ -450,8 +471,8 @@ export async function validate(
   for (const input of submitted) {
     const scope = scopeOf(input.path);
 
-    // One file of a folder is no archive, so its bytes say nothing about one,
-    // and load() would only report a jpeg as `archive/not-zip`.
+    // One file of a folder is no archive, and load() would only report it as
+    // `archive/no-manifest`.
     if (insideFolderArchive(input.path)) {
       reports.set(input.path, unloadable(input.path, checkPath(input.path, author)[0]));
       continue;
@@ -478,7 +499,6 @@ export async function validate(
     const f = facts(archive);
     const errors: Finding[] = [
       ...checkPath(input.path, author),
-      ...('bytes' in input ? refuseZipInCorpus(input.path) : []),
       ...checkImages(archive),
       ...checkCheckedPoints(archive),
       ...checkLabels(archive),

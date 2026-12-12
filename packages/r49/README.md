@@ -1,8 +1,9 @@
 # @rails49/r49
 
-Reads and writes `.r49` railroad layout archives — a zip or a folder holding a
-`manifest.json` plus the layout photographs it describes. A zip is held whole in
-memory; a folder is read one file at a time, through its base URL. The format is defined
+Reads and writes `.r49` railroad layout archives — a folder holding a
+`manifest.json` plus the layout photographs it describes. An archive is read one
+file at a time, from anything that lists its files and reads and writes one of
+them. The format is defined
 in [FORMAT.md](https://github.com/rails49/r49/blob/main/FORMAT.md); this package is
 one implementation of it, and the
 [conformance cases](https://github.com/rails49/r49/tree/main/conformance) are how
@@ -12,7 +13,8 @@ Manifests are validated against v4 on load, so a successfully loaded archive is
 a well-formed one. A refusal is an `R49Error` whose `rule` names the format rule
 broken. An archive whose images and manifest disagree still loads;
 `imageMismatches()` reports each disagreement under `images/missing` or
-`images/orphan`. Works unchanged in Node and the browser.
+`images/orphan`. Works unchanged in Node and the browser, but for
+`@rails49/r49/folder`, which reads a folder on disk and needs Node.
 
 ## Interface
 
@@ -43,10 +45,11 @@ Installed with `npm install @rails49/r49`.
 
 ```typescript
 import { R49Archive, getDPT } from '@rails49/r49';
+import { folderFiles } from '@rails49/r49/folder';
 import fs from 'node:fs';
 
 // Load and inspect
-const archive = await R49Archive.load(fs.readFileSync('layout.r49'));
+const archive = await R49Archive.load(folderFiles('layout.r49'));
 const manifest = archive.getManifest();
 console.log(`Layout: ${manifest.layout.name}, scale ${manifest.layout.scale}`);
 
@@ -57,88 +60,38 @@ const dpt = getDPT(manifest);
 manifest.layout.description = 'Updated layout description';
 archive.setManifest(manifest);
 await archive.addImage('new-shot.jpg', fs.readFileSync('new-shot.jpg'));
-
-fs.writeFileSync('layout.r49', await archive.export());
+await archive.save();
 ```
 
 The manifest returned by `getManifest()` is live — mutating it changes what
-`export()` writes. `setManifest()` re-validates, so use it when replacing the
+`save()` writes. `setManifest()` re-validates, so use it when replacing the
 manifest wholesale.
 
 Only v4 is supported. Earlier archives are not readable.
 
-### A base URL
+### Where the files are
+
+`R49Archive.load` takes an `ArchiveFiles`: four methods, `list`, `read`,
+`write` and `remove`, over paths from the archive's root. `folderFiles(path)`
+from `@rails49/r49/folder` is a folder on disk. `memoryFiles(map)` is a map in
+memory, and what `save()` writes lands in the map. A program that keeps an
+archive elsewhere, behind a service say, writes its own.
 
 ```typescript
-const archive = await R49Archive.load('https://example.org/archives/layout.r49/');
-const jpeg = await archive.getImage(archive.getManifest().images[0].filename);
-
-await archive.addImage('new-shot.jpg', bytes);
-await archive.writeChanges({
-  put: async (name, bytes) => { /* PUT to <base>/<name>, atomically */ },
-  remove: async name => { /* DELETE <base>/<name> */ },
-});
+const files = new Map([['manifest.json', bytes]]);
+const archive = await R49Archive.load(memoryFiles(files));
 ```
 
-A base URL is read as `<base>/manifest.json` and `<base>/<filename>`, with each
-path segment percent-encoded. It ignores a path with a segment that starts with a
-dot, as a folder does: `getImage` returns null and makes no request, and
-`addImage` throws `images/missing`. A 404 means the file is absent. Any other HTTP
-or network failure throws something other than an `R49Error`, because it is no
-verdict on the archive. A URL cannot be listed, so `listEntries()` is
-`manifest.json` and the names in the manifest, and `imageMismatches()` is empty.
-`export()` fetches each image it does not hold, and throws if one is missing.
+An archive ignores a path with a segment that starts with a dot: `listEntries()`
+leaves it out, `getImage` returns null without reading it, and `addImage`
+throws `images/missing`. Anything `list`, `read`, `write` or `remove` throws is
+passed on, and is no verdict on the archive.
 
-`writeChanges` writes the added images, then the manifest, then the removals, and
-holds no image it has written. FORMAT.md has a folder's writer write the manifest
-last, by rename: `writeChanges` keeps the order, and the caller's `put` must make
-each write atomic. The next call after a rejected `put` or `remove` writes what is
-still unwritten. It throws on a zip, which `export()` writes.
-
-### Merging a submission into the corpus
-
-```typescript
-import { R49Archive, mergeSubmission, MergeRefused } from '@rails49/r49';
-
-const corpus = await R49Archive.load('https://example.org/archives/alice/layout.r49/');
-const submission = await R49Archive.load('http://box/archive/');
-try {
-  const { archive, report } = await mergeSubmission(corpus, submission);
-  // report: { added, labelsChanged, unchanged, layoutChanged }
-  await archive.writeChanges(writer);
-} catch (err) {
-  if (err instanceof MergeRefused) console.error(err.refusals); // [{ filename, reason }]
-  else throw err;
-}
-```
-
-`mergeSubmission` merges a submission into the corpus archive with the same id.
-It adds each image whose filename the corpus archive does not hold. An image
-with the same filename and bytes takes the submission's labels and
-`labeled_complete`. An image with the same filename and other bytes is refused.
-An image the submission leaves out stays, with its labels. The id, camera and
-layout come from the submission, and `layoutChanged` says whether its
-calibration, sensors, tracks or scale differ.
-
-The merge changes the corpus archive in place and returns it. On a refusal it
-throws `MergeRefused`, which lists each refused image and the reason, and leaves
-the corpus archive as it was. It merges every image the submission names: a
-caller that sends only images labeled complete filters the others out first.
-
-The merge's two comparisons are exported, for a reader that reports an update
-as the merge does:
-
-```typescript
-import { labelsChanged, layoutChanged } from '@rails49/r49';
-
-labelsChanged(before, after); // two Image entries for one photograph
-layoutChanged(before.layout, after.layout); // two manifests' layouts
-```
-
-`labelsChanged` is true when the labels or `labeled_complete` differ.
-`layoutChanged` is true when the calibration, sensors, tracks or scale differ;
-a layout with no tracks and one with an empty list of tracks are the same. Both
-ignore key order.
+`save()` writes the added images, then the manifest, then the removals, and
+holds no image it has written. FORMAT.md has a writer write the manifest last,
+by rename: `save()` keeps the order, and each `write` must replace its file
+whole, as `folderFiles` does. The next call after a rejected `write` or
+`remove` writes what is still unwritten.
 
 ## Licence
 

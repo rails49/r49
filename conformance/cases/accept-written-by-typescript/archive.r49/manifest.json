@@ -1,0 +1,124 @@
+{
+  "version": 4,
+  "id": "tsWriter001",
+  "layout": {
+    "name": "Yard",
+    "scale": "N",
+    "calibration": {
+      "points": [
+        {
+          "px": {
+            "x": 0,
+            "y": 0
+          },
+          "world": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "px": {
+            "x": 600,
+            "y": 3
+          },
+          "world": {
+            "x": 500,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "px": {
+            "x": 0,
+            "y": 400
+          },
+          "world": {
+            "x": 0,
+            "y": 0,
+            "z": 85
+          }
+        },
+        {
+          "px": {
+            "x": 641,
+            "y": 402
+          },
+          "world": {
+            "x": 500,
+            "y": 0,
+            "z": 85
+          }
+        },
+        {
+          "px": {
+            "x": 2,
+            "y": 361
+          },
+          "world": {
+            "x": 0,
+            "y": 300,
+            "z": 0
+          }
+        }
+      ],
+      "camera_height_mm": 1150,
+      "reference_height_mm": 85
+    },
+    "sensors": [
+      {
+        "id": "s1",
+        "x": 5,
+        "y": 6,
+        "name": "siding 3"
+      }
+    ]
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    },
+    "model": "Pi HQ"
+  },
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [
+        {
+          "id": "a",
+          "class": "stock",
+          "p0": {
+            "x": 1,
+            "y": 2
+          },
+          "p1": {
+            "x": 3,
+            "y": 4
+          },
+          "provenance": "human"
+        },
+        {
+          "id": "b",
+          "class": "stock.loco",
+          "p0": {
+            "x": 3,
+            "y": 4
+          },
+          "p1": {
+            "x": 9,
+            "y": 4
+          },
+          "provenance": "corrected",
+          "proposed_by": "v1"
+        }
+      ]
+    },
+    {
+      "filename": "shots/b.jpg",
+      "labeled_complete": true,
+      "labels": []
+    }
+  ]
+}
