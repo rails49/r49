@@ -1,0 +1,32 @@
+{
+  "labeled_complete": false,
+  "labels": [
+    {
+      "id": "a",
+      "class": "stock",
+      "p0": {
+        "x": 1,
+        "y": 2
+      },
+      "p1": {
+        "x": 3,
+        "y": 4
+      },
+      "provenance": "human"
+    },
+    {
+      "id": "b",
+      "class": "stock.loco",
+      "p0": {
+        "x": 3,
+        "y": 4
+      },
+      "p1": {
+        "x": 9,
+        "y": 4
+      },
+      "provenance": "corrected",
+      "proposed_by": "v1"
+    }
+  ]
+}

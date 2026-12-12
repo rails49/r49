@@ -1,0 +1,5 @@
+{
+  "description": "An unknown key at the root of the sensors file: refused, not ignored.",
+  "result": "reject",
+  "rule": "manifest/unknown-key"
+}

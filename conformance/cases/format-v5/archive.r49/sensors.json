@@ -1,0 +1,10 @@
+{
+  "sensors": [
+    {
+      "id": "sensor-fixture-1",
+      "x": 640,
+      "y": 500,
+      "name": "siding 3"
+    }
+  ]
+}

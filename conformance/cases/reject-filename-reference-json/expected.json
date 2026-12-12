@@ -1,0 +1,5 @@
+{
+  "description": "A reference image whose name ends in .json, which is a label file's.",
+  "result": "reject",
+  "rule": "manifest/filename"
+}

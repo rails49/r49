@@ -1,13 +1,18 @@
 import { R49Error, type ImageMismatch } from './rules.ts';
 import {
   parseManifest,
+  parseLabelFile,
+  parseSensorsFile,
   assertManifestVersion,
   staysInArchive,
   type ManifestData,
   type Image,
+  type Sensor,
 } from './manifest.schema.ts';
 
 const MANIFEST_FILE = 'manifest.json';
+const SENSORS_FILE = 'sensors.json';
+const IMAGES_FOLDER = 'images/';
 
 /**
  * The files of one archive, wherever they are kept: a folder on disk
@@ -54,10 +59,43 @@ function isDotPath(name: string): boolean {
   return name.split('/').some(segment => segment.startsWith('.'));
 }
 
+/** The path of an image's label file. */
+function labelFileOf(image: string): string {
+  return `${image}.json`;
+}
+
 async function toBytes(data: Uint8Array | ArrayBuffer | Blob): Promise<Uint8Array> {
   if (data instanceof Uint8Array) return data;
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
   return new Uint8Array(await data.arrayBuffer());
+}
+
+/** JSON as this package writes it. */
+function text(value: unknown): string {
+  return JSON.stringify(value, null, 2);
+}
+
+/** An image's label file as written. */
+function labelText({ filename: _, ...label }: Image): string {
+  return text(label);
+}
+
+/** Whether an image's labels are what an image with no label file reads as. */
+function noLabels(image: Image): boolean {
+  return !image.labeled_complete && image.labels.length === 0 && (image.checked?.length ?? 0) === 0;
+}
+
+/**
+ * Parses a JSON file of the archive, decoded strictly (rails49/occupancy#191).
+ * `ignoreBOM` keeps a leading byte-order mark in the text, where JSON.parse
+ * refuses it.
+ */
+function parseJson(bytes: Uint8Array, name: string): unknown {
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes));
+  } catch (err) {
+    throw new R49Error('manifest/not-json', `${name}: ${String(err)}`, { cause: err });
+  }
 }
 
 /**
@@ -67,13 +105,16 @@ async function toBytes(data: Uint8Array | ArrayBuffer | Blob): Promise<Uint8Arra
 export class R49Archive {
   private readonly files: ArchiveFiles;
   private manifest: ManifestData | null = null;
+  private sensors: Sensor[] = [];
+  /** Every image held, stored or added, by filename. */
+  private images = new Map<string, Image>();
   /** The files the store holds, as of the last read or save, dot paths left out. */
   private stored = new Set<string>();
-  /** The images the manifest named and the store held, as of the last read or save. */
-  private synced = new Set<string>();
+  /** The text of each JSON file the store holds, as of the last read or save. */
+  private written = new Map<string, string>();
   /** Images added and not yet written. */
   private added = new Map<string, Uint8Array>();
-  /** Names removed here, which {@link getImage} does not read. */
+  /** Images removed here and not yet removed from the store. */
   private removed = new Set<string>();
 
   /**
@@ -85,59 +126,57 @@ export class R49Archive {
   }
 
   /**
-   * Reads an archive: its `manifest.json`, validated against the v4 schema, and
-   * the list of its files. No image is read.
+   * Reads an archive: `manifest.json`, `sensors.json` if there is one, the
+   * label file of each image, and the list of its files. No image is read.
+   * The version is checked first and on its own, so an archive of another
+   * version fails with a message naming the version rather than with a list of
+   * shape mismatches.
    *
    * @throws An {@link R49Error} naming the rule broken: `archive/no-manifest`,
-   *         `manifest/not-json`, or any rule `setManifest` names. Anything else
-   *         thrown comes from `files`, and is no verdict on the archive.
+   *         `manifest/not-json`, or any rule `setManifest` names, for any of
+   *         the three kinds of JSON file. Anything else thrown comes from
+   *         `files`, and is no verdict on the archive.
    */
   static async load(files: ArchiveFiles): Promise<R49Archive> {
     const archive = new R49Archive(files);
-    await archive.readAndValidateManifest();
-    return archive;
-  }
-
-  /**
-   * Re-reads `manifest.json` and the list of files, replacing the in-memory
-   * manifest. The version is checked first and on its own, so a v3 archive
-   * fails with a message naming the version rather than with a list of shape
-   * mismatches.
-   *
-   * @throws As {@link load}.
-   */
-  async readAndValidateManifest(): Promise<ManifestData> {
-    const bytes = await this.files.read(MANIFEST_FILE);
+    const bytes = await files.read(MANIFEST_FILE);
     if (bytes === null) {
       throw new R49Error('archive/no-manifest', 'manifest.json not found in archive');
     }
-    // Decoded strictly (rails49/occupancy#191). `ignoreBOM` keeps a leading
-    // byte-order mark in the text, where JSON.parse refuses it.
-    let json: unknown;
-    try {
-      const content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-      json = JSON.parse(content);
-    } catch (err) {
-      throw new R49Error('manifest/not-json', String(err), { cause: err });
+    archive.setManifest(parseJson(bytes, MANIFEST_FILE) as ManifestData);
+    archive.written.set(MANIFEST_FILE, text(archive.manifest));
+    archive.stored = new Set((await files.list()).filter(name => !isDotPath(name)));
+
+    if (archive.stored.has(SENSORS_FILE)) {
+      const sensors = await archive.readJson(SENSORS_FILE);
+      archive.sensors = parseSensorsFile(sensors).sensors;
+      archive.written.set(SENSORS_FILE, text({ sensors: archive.sensors }));
     }
-    assertManifestVersion(json);
-    this.manifest = parseManifest(json);
-    this.stored = new Set((await this.files.list()).filter(name => !isDotPath(name)));
-    this.synced = new Set([...this.namedImages()].filter(name => this.stored.has(name)));
-    return this.manifest;
+    for (const name of [...archive.stored].sort()) {
+      if (!archive.isImage(name)) continue;
+      const labelFile = labelFileOf(name);
+      const held = archive.stored.has(labelFile);
+      const label = parseLabelFile(held ? await archive.readJson(labelFile) : {}, labelFile);
+      const image = { filename: name, ...label };
+      archive.images.set(name, image);
+      if (held) archive.written.set(labelFile, labelText(image));
+    }
+    return archive;
   }
 
-  /** The manifest as written. */
-  private manifestJson(): string {
-    if (!this.manifest) throw new Error('No manifest data to save');
-    return JSON.stringify(this.manifest, null, 2);
+  private async readJson(name: string): Promise<unknown> {
+    const bytes = await this.files.read(name);
+    if (bytes === null) throw new Error(`${name} was listed and could not be read`);
+    return parseJson(bytes, name);
   }
 
-  /** The images the manifest names, leaving out `manifest.json` if it names that. */
-  private namedImages(): Set<string> {
-    const names = new Set(this.getManifest().images.map(image => image.filename));
-    names.delete(MANIFEST_FILE);
-    return names;
+  /**
+   * Whether `name` is an image of this archive: the reference image, or a file
+   * under `images/` whose name does not end in `.json`.
+   */
+  private isImage(name: string): boolean {
+    if (name === this.getManifest().reference) return true;
+    return name.startsWith(IMAGES_FOLDER) && !name.endsWith('.json');
   }
 
   /**
@@ -152,16 +191,44 @@ export class R49Archive {
   }
 
   /**
-   * Replaces the manifest, validating it against the v4 schema first.
+   * Replaces the manifest, validating it against the v5 schema first.
    *
    * @throws An {@link R49Error} naming the rule broken: `manifest/version`,
-   *         `manifest/unknown-key`, `manifest/duplicate-id`,
-   *         `manifest/provenance`, `manifest/filename`, or `manifest/schema`
-   *         for anything else.
+   *         `manifest/unknown-key`, `manifest/filename` for a `reference` that
+   *         is not one filename at the root, or `manifest/schema` for anything
+   *         else.
    */
   setManifest(data: ManifestData): void {
     assertManifestVersion(data);
     this.manifest = parseManifest(data);
+  }
+
+  /**
+   * The layout's sensors, from `sensors.json`; empty when there is none. The
+   * array is live — mutating it changes what {@link save} writes.
+   */
+  getSensors(): Sensor[] {
+    return this.sensors;
+  }
+
+  /**
+   * Replaces the sensors, validating them first.
+   *
+   * @throws An {@link R49Error} naming `manifest/unknown-key`,
+   *         `manifest/duplicate-id` or `manifest/schema`.
+   */
+  setSensors(sensors: Sensor[]): void {
+    this.sensors = parseSensorsFile({ sensors }).sensors;
+  }
+
+  /**
+   * Every image the archive holds as edited here, in order of path, each with
+   * its labels. An image with no label file reads as no labels and not labeled
+   * complete. The objects are live — mutating one changes what {@link save}
+   * writes to its label file.
+   */
+  getImages(): Image[] {
+    return [...this.images.values()].sort((a, b) => (a.filename < b.filename ? -1 : a.filename > b.filename ? 1 : 0));
   }
 
   /**
@@ -182,54 +249,57 @@ export class R49Archive {
   }
 
   /**
-   * Every file the archive holds as edited here, `manifest.json` included once
-   * it is stored, sorted. Dot paths are left out: an archive ignores them.
+   * Every file the archive holds, sorted: the files as of the last read or
+   * save, less the images removed since and their label files, and the images
+   * added since. Dot paths are left out: an archive ignores them.
    */
   listEntries(): string[] {
-    const names = new Set([...this.stored].filter(name => !this.removed.has(name)));
+    const gone = new Set([...this.removed].flatMap(name => [name, labelFileOf(name)]));
+    const names = new Set([...this.stored].filter(name => !gone.has(name)));
     for (const name of this.added.keys()) names.add(name);
     return [...names].sort();
   }
 
   /**
    * Every way the manifest and the files disagree about which images this
-   * archive holds, both directions: `images/missing` for a manifest entry with
-   * no file, then `images/orphan` for a file no entry names.
+   * archive holds: `images/missing` for a reference image with no file, then
+   * `images/orphan` for each file that is none of `manifest.json`,
+   * `sensors.json`, an image and the label file of an image held.
    *
    * Reported, not thrown. Both are format rules, but `load` refusing an archive
-   * that carries a stray image would lock its author out of the program that
+   * that carries a stray file would lock its author out of the program that
    * can remove it — so a reader that holds archives to the rule, such as the
-   * corpus validator, asks, and one that only needs the images it names need not.
+   * corpus validator, asks, and one that only needs the images need not.
    *
    * Empty when no manifest is loaded.
    */
   imageMismatches(): ImageMismatch[] {
     if (!this.manifest) return [];
-    const declared = this.manifest.images.map(img => img.filename);
     const present = new Set(this.listEntries());
-    const referenced = new Set(declared);
+    const { reference } = this.manifest;
     const mismatches: ImageMismatch[] = [];
 
-    for (const filename of declared) {
-      if (!present.has(filename)) mismatches.push({ rule: 'images/missing', filename });
-    }
-    for (const entry of present) {
-      if (entry === MANIFEST_FILE || referenced.has(entry)) continue;
-      mismatches.push({ rule: 'images/orphan', filename: entry });
+    if (!present.has(reference)) mismatches.push({ rule: 'images/missing', filename: reference });
+    for (const name of present) {
+      if (name === MANIFEST_FILE || name === SENSORS_FILE || this.isImage(name)) continue;
+      const image = name.endsWith('.json') ? name.slice(0, -'.json'.length) : null;
+      if (image !== null && this.isImage(image) && present.has(image)) continue;
+      mismatches.push({ rule: 'images/orphan', filename: name });
     }
     return mismatches;
   }
 
   /**
-   * Adds an image and, if a manifest is loaded, appends a matching entry with
-   * no labels and `labeled_complete: false` — nothing may assert completeness
-   * on a human's behalf. Adding an existing filename replaces the bytes and
-   * leaves the manifest entry (and its labels) intact. Held in memory until
+   * Adds an image with no labels and `labeled_complete: false` — nothing may
+   * assert completeness on a human's behalf. Adding an existing filename
+   * replaces the bytes and keeps its labels. Held in memory until
    * {@link save}.
    *
-   * @throws An {@link R49Error} naming `manifest/filename` for a filename that
-   *         does not stay inside the archive, which no reader would load back, or
-   *         `images/missing` for a dot path, which an archive ignores.
+   * @throws If no manifest has been read or set; an {@link R49Error} naming
+   *         `manifest/filename` for a filename that does not stay inside the
+   *         archive, `images/missing` for a dot path, which an archive ignores,
+   *         or `images/orphan` for a name that is neither the reference image
+   *         nor under `images/`, or that ends in `.json`.
    */
   async addImage(filename: string, data: Uint8Array | ArrayBuffer | Blob): Promise<void> {
     if (!staysInArchive(filename)) {
@@ -238,80 +308,88 @@ export class R49Archive {
     if (isDotPath(filename)) {
       throw new R49Error('images/missing', `An archive ignores ${filename}, which has a segment that starts with a dot`);
     }
+    if (!this.isImage(filename)) {
+      throw new R49Error(
+        'images/orphan',
+        `${filename} is not an image's place: an image is the reference image, or under images/ with a name not ending in .json`,
+      );
+    }
     this.added.set(filename, await toBytes(data));
     this.removed.delete(filename);
-    if (this.manifest) {
-      const exists = this.manifest.images.some((img: Image) => img.filename === filename);
-      if (!exists) {
-        this.manifest.images.push({ filename, labeled_complete: false, labels: [] });
-      }
+    if (!this.images.has(filename)) {
+      this.images.set(filename, { filename, labeled_complete: false, labels: [] });
     }
   }
 
   /**
-   * Removes an image and its manifest entry, including any labels. Does nothing
+   * Removes a file and, for an image, its label file and labels. Does nothing
    * if the filename is not present.
    */
   removeImage(filename: string): void {
     this.added.delete(filename);
     this.removed.add(filename);
-    if (this.manifest) {
-      this.manifest.images = this.manifest.images.filter((img: Image) => img.filename !== filename);
-    }
+    this.images.delete(filename);
   }
 
   /**
-   * Moves an image to a different position in the manifest's image list.
-   * Out-of-range indices are ignored rather than throwing.
-   */
-  reorderImages(fromIndex: number, toIndex: number): void {
-    if (!this.manifest) return;
-    const images = this.manifest.images;
-    if (fromIndex < 0 || fromIndex >= images.length || toIndex < 0 || toIndex >= images.length) return;
-    const [movedImage] = images.splice(fromIndex, 1);
-    images.splice(toIndex, 0, movedImage);
-  }
-
-  /**
-   * Writes the archive's changes through its files, in the order FORMAT.md
-   * asks of a writer: each added image the manifest names, then
-   * `manifest.json`, then a removal of each file {@link removeImage} removed
-   * and of each image the manifest named at the last read or save and names no
-   * longer, one at a time. `manifest.json` is never removed.
+   * Writes the archive's changes through its files, and only the files whose
+   * content changed: each added image, then each label file whose labels
+   * changed, then `sensors.json`, then `manifest.json`, then a removal of each
+   * file {@link removeImage} removed and its label file, one at a time. An
+   * image with no label file gets one only once it has a label, a checked
+   * point or is labeled complete. `sensors.json` is removed when there are no
+   * sensors.
    *
-   * It takes the manifest as it stands when called, and the images added so
-   * far; an edit made during the call stays unwritten for the next call. An
-   * image written is no longer held in memory, and {@link getImage} reads it.
-   * A rejected write or removal rejects the call, and the next call writes what
-   * is still unwritten. Make one call at a time.
+   * It takes the archive as it stands when called; an edit made during the
+   * call stays unwritten for the next call. An image written is no longer held
+   * in memory, and {@link getImage} reads it. A rejected write or removal
+   * rejects the call, and the next call writes what is still unwritten. Make
+   * one call at a time.
    *
    * @throws If no manifest has been read or set, or what `files` throws.
    */
   async save(): Promise<void> {
-    const manifest = new TextEncoder().encode(this.manifestJson());
-    const named = this.namedImages();
-    const added = [...named].flatMap(name => {
-      const bytes = this.added.get(name);
-      return bytes ? [{ name, bytes }] : [];
+    const manifest = text(this.getManifest());
+    const added = [...this.added].filter(([name]) => this.images.has(name));
+    const labels = this.getImages().flatMap(image => {
+      const name = labelFileOf(image.filename);
+      const content = labelText(image);
+      const changed = this.written.has(name) ? this.written.get(name) !== content : !noLabels(image);
+      return changed ? [{ name, content }] : [];
     });
-    const removals = [...this.stored].filter(
-      name => name !== MANIFEST_FILE && !named.has(name) && (this.synced.has(name) || this.removed.has(name)),
-    );
+    const sensors = this.sensors.length > 0 ? text({ sensors: this.sensors }) : null;
+    const removed = [...this.removed];
 
-    for (const { name, bytes } of added) {
+    for (const [name, bytes] of added) {
       await this.files.write(name, bytes);
       this.stored.add(name);
-      this.synced.add(name);
       // Added again during the write: those bytes are the next call's to write.
       if (this.added.get(name) === bytes) this.added.delete(name);
     }
-    await this.files.write(MANIFEST_FILE, manifest);
-    this.stored.add(MANIFEST_FILE);
-    for (const name of removals) {
-      await this.files.remove(name);
-      this.stored.delete(name);
-      this.synced.delete(name);
+    for (const { name, content } of labels) await this.writeJson(name, content);
+    if (sensors === null) {
+      if (this.stored.has(SENSORS_FILE)) await this.removeFile(SENSORS_FILE);
+    } else if (this.written.get(SENSORS_FILE) !== sensors) {
+      await this.writeJson(SENSORS_FILE, sensors);
+    }
+    if (this.written.get(MANIFEST_FILE) !== manifest) await this.writeJson(MANIFEST_FILE, manifest);
+    for (const name of removed) {
+      for (const file of [name, labelFileOf(name)]) {
+        if (this.stored.has(file) && file !== MANIFEST_FILE) await this.removeFile(file);
+      }
       this.removed.delete(name);
     }
+  }
+
+  private async writeJson(name: string, content: string): Promise<void> {
+    await this.files.write(name, new TextEncoder().encode(content));
+    this.stored.add(name);
+    this.written.set(name, content);
+  }
+
+  private async removeFile(name: string): Promise<void> {
+    await this.files.remove(name);
+    this.stored.delete(name);
+    this.written.delete(name);
   }
 }

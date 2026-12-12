@@ -1,0 +1,23 @@
+{
+  "version": 5,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "name": "Test Layout",
+    "scale": "HO",
+    "calibration": {
+      "points": []
+    }
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "reference": "a.jpg",
+  "images": [
+    {
+      "filename": "a.jpg"
+    }
+  ]
+}

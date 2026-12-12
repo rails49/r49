@@ -1,0 +1,5 @@
+{
+  "description": "A manifest with no reference image.",
+  "result": "reject",
+  "rule": "manifest/schema"
+}

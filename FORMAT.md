@@ -21,31 +21,46 @@ This document is licensed [CC BY 4.0](LICENSE), like the archives it describes.
 
 ## The archive
 
-An archive is a folder named `*.r49`. Adding an image to it does not rewrite
-the whole archive. At its root an archive holds:
+An archive is a folder named `*.r49`. It holds three kinds of JSON file, each
+UTF-8 JSON with no byte-order mark, and the images. At its root it holds:
 
-* `manifest.json`: the manifest, UTF-8 JSON with no byte-order mark, described below.
-* The images, JPEG in practice, each at the path its `images[].filename` names.
+* `manifest.json`: the manifest, described below. It holds the layout.
+* The reference image, at the root under the filename the manifest's
+  `reference` names, and its label file if it has one.
+* `sensors.json`: the [sensors file](#the-sensors-file), if the archive has
+  sensors.
 
-Nothing else. Every image the manifest names is in the archive, and every file
-in the archive other than `manifest.json` is an image the manifest names.
+Every other image is under `images/`, at any depth, with its label file if it
+has one. Nothing else.
+
+The **images** are the reference image and every file under `images/` whose
+name does not end in `.json`, in order of path. The manifest lists none of
+them: adding an image adds files and rewrites none.
+
+An image's **label file** is `<image filename>.json` beside the image, as
+`images/IMG_2866.jpg.json` beside `images/IMG_2866.jpg`. It holds the image's
+labels, described [below](#label-file). An image with no label file has no
+labels and is not labeled complete. A label file beside no image is reported,
+as a stray image is.
 
 An archive ignores any path with a segment that starts with a dot, so
 `.DS_Store`, `images/.DS_Store` and `.git/config` report no `images/orphan`. A
-manifest that names such a path reports `images/missing`.
+manifest whose `reference` is such a name reports `images/missing`.
 
-A writer writes the images first and `manifest.json` last, by rename, so that a
-reader never finds a manifest naming an image not yet written.
+A writer writes a file whole, by rename, so that a reader never finds a part of
+one. It writes an image before its label file, and `manifest.json` last, and
+writes only the files whose content changed: a changed label writes that
+image's label file, and a moved sensor writes `sensors.json`.
 
-One archive is one layout seen from one camera position. Calibration and
-sensors belong to the layout, not to an image, so every image in an archive
+One archive is one layout seen from one camera position. Calibration, tracks
+and sensors belong to the layout, not to an image, so every image in an archive
 shares them.
 
 ## The manifest
 
 ```jsonc
 {
-  "version": 4,
+  "version": 5,
   "id": "0PKAbvK57FA",
   "layout": {
     "name": "…", "description": "…", "contact": "…",      // all optional
@@ -57,7 +72,6 @@ shares them.
       "camera_height_mm": 1150,                           // optional
       "reference_height_mm": 85                           // optional, reads as 0
     },
-    "sensors": [ { "id": "…", "x": 0, "y": 0, "name": "…" } ],  // optional, reads as []; name optional
     "tracks": [                                           // optional, reads as []
       {
         "nodes": [ { "x": 0, "y": 0, "heading": 0 }, { "x": 100, "y": 0, "heading": 0 } ],
@@ -66,21 +80,7 @@ shares them.
     ]
   },
   "camera": { "resolution": { "width": 1920, "height": 1080 }, "model": "…" },  // model optional
-  "images": [                                             // optional, reads as []
-    {
-      "filename": "frame-01.jpg",
-      "labeled_complete": false,                          // optional, reads as false
-      "labels": [                                         // optional, reads as []
-        { "id": "…", "class": "stock",
-          "p0": { "x": 0, "y": 0 }, "p1": { "x": 0, "y": 0 },
-          "provenance": "human" },
-        { "id": "…", "class": "stock.loco.steam",
-          "p0": { "x": 0, "y": 0 }, "p1": { "x": 0, "y": 0 },
-          "provenance": "corrected", "proposed_by": "v1.0.0" }
-      ],
-      "checked": [ { "x": 0, "y": 0 } ]                   // optional, reads as []
-    }
-  ]
+  "reference": "frame-01.jpg"
 }
 ```
 
@@ -93,14 +93,20 @@ down. Layout positions are in millimetres.
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
-| `version` | the integer `4` | The format version. See [Versions](#versions). |
-| `id` | non-empty string | The archive's identity, the same across every save. It is identity, not an address: renaming or moving the archive does not make it a different archive. |
+| `version` | the integer `5` | The format version. See [Versions](#versions). |
+| `id` | non-empty string | The archive's identity. It names one reference image, calibration, set of tracks, scale and resolution. It is identity, not an address: renaming or moving the archive does not make it a different archive. |
 | `layout` | object | The layout the camera sees. |
 | `camera` | object | The camera the images were taken with. |
-| `images` | array of image | The images, in order. |
+| `reference` | string | The reference image's filename: one segment, at the archive's root. It is not empty, `.` or `..`, and does not end in `.json`. |
+
+The **reference image** is the image the layout is drawn on: the calibration
+points and the tracks are positions in it. It is an image of the archive like
+any other, and may have a label file.
 
 The format asks only that an `id` be a non-empty string. How a writer mints one
-is the writer's choice, and a writer never replaces an `id` that exists.
+is the writer's choice. A change to the reference image, the calibration, the
+tracks, the scale or the resolution makes a different archive, which a writer
+gives a new `id`.
 
 ### `layout`
 
@@ -109,7 +115,6 @@ is the writer's choice, and a writer never replaces an `id` that exists.
 | `name`, `description`, `contact` | string, optional | Free text. |
 | `scale` | a scale name from [Scales and gauge](#scales-and-gauge) | The modelling scale. Required, with no default: DPT depends on it. |
 | `calibration` | object | The reference points that fix DPT. |
-| `sensors` | array of sensor | Points on the layout where occupancy must be reported. They describe where an answer is wanted, not what is in any image, and are never training data. |
 | `tracks` | array of track | The layout's tracks, each a line along its middle, drawn once and shared by every image. |
 
 ### `layout.calibration`
@@ -128,14 +133,6 @@ A **reference point** is a feature given twice:
 | `world` | `{ x, y, z }`, numbers | Where it is on the layout, in mm, from an origin and orientation the author chose. The origin is the same for every point in the layout; `z` is the height above layout zero. |
 
 A reference point has no `id` and no name. Nothing refers to a single point.
-
-### Sensor
-
-| Field | Type | Meaning |
-| :--- | :--- | :--- |
-| `id` | non-empty string | Unique among the layout's sensors. |
-| `x`, `y` | numbers | The sensor's image position. |
-| `name` | string, optional | Free text, not unique. |
 
 ### Track
 
@@ -202,16 +199,28 @@ into (−π, π] as `wrapAngle`; `rails49-r49` names them `segment`, `point_at`,
 | `resolution` | `{ width, height }`, integers | The frame every image position is in. |
 | `model` | string, optional | Free text. |
 
-### Image
+## Label file
+
+```jsonc
+{
+  "labeled_complete": false,                              // optional, reads as false
+  "labels": [                                             // optional, reads as []
+    { "id": "…", "class": "stock",
+      "p0": { "x": 0, "y": 0 }, "p1": { "x": 0, "y": 0 },
+      "provenance": "human" },
+    { "id": "…", "class": "stock.loco.steam",
+      "p0": { "x": 0, "y": 0 }, "p1": { "x": 0, "y": 0 },
+      "provenance": "corrected", "proposed_by": "v1.0.0" }
+  ],
+  "checked": [ { "x": 0, "y": 0 } ]                       // optional, reads as []
+}
+```
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
-| `filename` | string | The image's path in the archive, from its root. It does not start with `/` and no segment of it is empty, `.` or `..`; `frame..jpg` is valid. |
 | `labeled_complete` | boolean | Labeled complete: a person's assertion that no car in this image is unlabeled. An image marked complete with no labels is a valid all-background sample. Absent reads as `false`; nothing but a person sets it. |
 | `labels` | array of car label | The cars in this image. |
 | `checked` | array of `{ x, y }`, numbers, optional | Checked points: each a point in image pixels where a person asserted, after a model disagreed, that the labels are right. Absent reads as `[]`. |
-
-The order of `images` is part of the archive, and a writer keeps it.
 
 ### Car label
 
@@ -241,9 +250,30 @@ coupling between them is the shared end point. Where something other than the
 two cars, such as a bridge, hides the point where they meet, their ends do not
 coincide and they form separate trains.
 
+## The sensors file
+
+```jsonc
+{
+  "sensors": [ { "id": "…", "x": 0, "y": 0, "name": "…" } ]  // name optional
+}
+```
+
+| Field | Type | Meaning |
+| :--- | :--- | :--- |
+| `sensors` | array of sensor | Points on the layout where occupancy must be reported. They describe where an answer is wanted, not what is in any image, and are never training data. An archive with no `sensors.json` has no sensors. |
+
+A **sensor**:
+
+| Field | Type | Meaning |
+| :--- | :--- | :--- |
+| `id` | non-empty string | Unique among the layout's sensors. |
+| `x`, `y` | numbers | The sensor's position in the reference image. |
+| `name` | string, optional | Free text, not unique. |
+
 ## Strictness
 
-* **Unknown keys are refused**, in every object, not ignored. A reader that
+* **Unknown keys are refused**, in every object of all three kinds of file, not
+  ignored. A reader that
   dropped them would save a newer archive shorter than it arrived, deleting
   what a newer writer wrote.
 * The only defaults are the ones marked *reads as* above. They are what a reader
@@ -252,9 +282,10 @@ coincide and they form separate trains.
 
 ## Versions
 
-The **format version** is the manifest's `version`. It is **4**, and this
-document defines version 4 only. A manifest with any other `version` is refused
-before anything else in it is read. There is no conversion from version 3.
+The **format version** is the manifest's `version`. It is **5**, and this
+document defines version 5 only. A manifest with any other `version` is refused
+before anything else in it is read, and before any other file is read. A reader
+refuses version 4, and converts no older version.
 
 The version changes only when an old file would be misread, or a new file would
 lose data, under the old rules. An added optional field does neither, so it adds
@@ -275,23 +306,28 @@ more than one rule, which one is reported is not specified.
 
 | Rule id | The archive is refused because |
 | :--- | :--- |
+The rules whose ids start with `manifest/` hold for all three kinds of JSON
+file: the manifest, a label file and the sensors file.
+
+| Rule id | The archive is refused because |
+| :--- | :--- |
 | `archive/no-manifest` | the archive has no `manifest.json` at its root, or is a file and not a folder. |
-| `manifest/not-json` | `manifest.json` is not UTF-8 JSON: it does not parse, holds a byte that is not UTF-8, or starts with a byte-order mark. |
-| `manifest/version` | `version` is not 4, including a manifest that is not a JSON object. |
+| `manifest/not-json` | a JSON file is not UTF-8 JSON: it does not parse, holds a byte that is not UTF-8, or starts with a byte-order mark. |
+| `manifest/version` | the manifest's `version` is not 5, including a manifest that is not a JSON object. |
 | `manifest/unknown-key` | an object holds a key this document does not define. |
 | `manifest/duplicate-id` | two sensors, or two labels in one image, share an `id`. |
 | `manifest/provenance` | a label's `provenance` is missing or not one of the three, or `proposed_by` is present on `human`, or missing or empty on `proposed` or `corrected`. |
-| `manifest/filename` | an image's `filename` starts with `/` or has a path segment that is empty, `.` or `..`, in an archive or a bare manifest. |
-| `manifest/schema` | any other field is missing, has the wrong type or is out of range: no `scale`, an unknown scale name, no `id` or an empty one, a `camera_height_mm` of 0 or below, a non-integer resolution, a track of one node or with two consecutive nodes at one position, a node with no `heading`, a track whose last click is `straight`, a number too large to be finite such as `1e999`. |
+| `manifest/filename` | the manifest's `reference` is not one segment, or is empty, `.` or `..`, or ends in `.json`, in an archive or a bare manifest. |
+| `manifest/schema` | any other field is missing, has the wrong type or is out of range: no `scale`, an unknown scale name, no `id` or an empty one, no `reference`, a `camera_height_mm` of 0 or below, a non-integer resolution, a track of one node or with two consecutive nodes at one position, a node with no `heading`, a track whose last click is `straight`, a sensors file with no `sensors`, a number too large to be finite such as `1e999`. |
 
-Two rules are about the images, and a reader reports them instead of refusing
+Two rules are about the files, and a reader reports them instead of refusing
 the archive. It loads the archive and lists each disagreement, by its file name,
 under its rule id:
 
 | Rule id | Reported when |
 | :--- | :--- |
-| `images/missing` | the manifest names an image the archive does not hold. |
-| `images/orphan` | the archive holds a file other than `manifest.json` that no image names. |
+| `images/missing` | the archive does not hold the reference image the manifest names. |
+| `images/orphan` | the archive holds a file that is none of `manifest.json`, `sensors.json`, the reference image, a file under `images/` whose name does not end in `.json`, and the label file of an image the archive holds. |
 
 A reader that parses a manifest on its own, without an archive, applies every rule
 except `archive/no-manifest`, `images/missing` and `images/orphan`.
@@ -415,7 +451,8 @@ A submission under `archives/<handle>/` is refused, with the id shown, unless:
 
 The corpus has one **held-out list**, `archives/held-out.txt`: the images no
 model of the project trains on. It is UTF-8 text with one entry per line, each
-`<archive id>/<filename>`, and ends with a newline. It has no comments and no
+`<archive id>/<path>`, the image's path from the archive's root, and ends with
+a newline. It has no comments and no
 blank lines. It is refused unless:
 
 | Rule id | Rule |
@@ -440,8 +477,8 @@ corpus; its path may differ. These warnings compare it with that archive:
 | :--- | :--- |
 | `archive/id-changed` | The archive replaces one at the same path that has a different `id`. |
 | `images/removed` | An image the archive held is gone. |
-| `images/renamed` | An image the archive held is stored under a new filename. |
-| `images/replaced` | An image's filename holds different bytes. |
+| `images/renamed` | An image the archive held is stored under a new path. |
+| `images/replaced` | An image's path holds different bytes. |
 
 ### The recommended DPT
 

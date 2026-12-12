@@ -11,7 +11,8 @@ export const HELD_OUT_LIST = 'archives/held-out.txt';
 
 /**
  * `held-out/image` — every entry of the list names an image of an archive in
- * the corpus. An entry is one line, `<archive id>/<filename>`.
+ * the corpus. An entry is one line, `<archive id>/<path>`, the image's path
+ * from the archive's root.
  *
  * @param list The list's text.
  * @param corpus Every archive in the corpus.
@@ -39,7 +40,7 @@ export function checkHeldOut(
         code: 'held-out/image',
         message:
           `${HELD_OUT_LIST} line ${i + 1}, "${entry}": ${why}. An entry is ` +
-          `<archive id>/<filename> and names an image in the corpus.`,
+          `<archive id>/<path> and names an image in the corpus.`,
       });
     }
   });

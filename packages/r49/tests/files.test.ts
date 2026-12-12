@@ -14,17 +14,19 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 const OTHER = new Uint8Array([0xff, 0xd8, 0x00, 0xff, 0xd9]);
 const NEW = new Uint8Array([0xff, 0xd8, 0x01, 0xff, 0xd9]);
 
-function manifest(...filenames: string[]): Uint8Array {
-  return new TextEncoder().encode(
-    JSON.stringify({
-      version: 4,
-      id: 'archive-id',
-      layout: { scale: 'HO' },
-      camera: { resolution: { width: 1920, height: 1080 } },
-      images: filenames.map(filename => ({ filename })),
-    }),
-  );
+const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+
+function manifest(reference = 'ref.jpg'): Uint8Array {
+  return json({
+    version: 5,
+    id: 'archive-id',
+    layout: { scale: 'HO' },
+    camera: { resolution: { width: 1920, height: 1080 } },
+    reference,
+  });
 }
+
+const car = { id: 'c1', class: 'stock', p0: { x: 1, y: 2 }, p1: { x: 3, y: 4 }, provenance: 'human' };
 
 /**
  * A map's files that record each read, write and remove, and reject a call
@@ -77,53 +79,87 @@ async function thrown(run: () => Promise<unknown>): Promise<unknown> {
   throw new Error('expected a throw');
 }
 
-const filenames = (bytes: Uint8Array | undefined) =>
-  JSON.parse(new TextDecoder().decode(bytes)).images.map((i: { filename: string }) => i.filename);
+const parsed = (bytes: Uint8Array | undefined) => JSON.parse(new TextDecoder().decode(bytes));
 
 describe('an archive held in memory', () => {
   it('is read, changed and written back through the same files', async () => {
     const map = new Map([
-      ['manifest.json', manifest('a.jpg', 'b.jpg')],
-      ['a.jpg', JPEG],
-      ['b.jpg', JPEG],
+      ['manifest.json', manifest()],
+      ['ref.jpg', JPEG],
+      ['images/a.jpg', JPEG],
+      ['images/a.jpg.json', json({ labels: [car] })],
+      ['sensors.json', json({ sensors: [{ id: 's1', x: 1, y: 2 }] })],
     ]);
     const archive = await R49Archive.load(memoryFiles(map));
-    archive.getManifest().images[0].labeled_complete = true;
-    await archive.addImage('shots/c.jpg', OTHER);
-    archive.removeImage('b.jpg');
+    expect(archive.getImages().map(i => [i.filename, i.labels.length])).toEqual([
+      ['images/a.jpg', 1],
+      ['ref.jpg', 0],
+    ]);
+    expect(archive.getSensors()).toEqual([{ id: 's1', x: 1, y: 2 }]);
+    archive.getImages()[1].labeled_complete = true;
+    await archive.addImage('images/shots/c.jpg', OTHER);
+    archive.removeImage('images/a.jpg');
 
     await archive.save();
 
-    expect([...map.keys()].sort()).toEqual(['a.jpg', 'manifest.json', 'shots/c.jpg']);
-    expect(map.get('shots/c.jpg')).toEqual(OTHER);
+    expect([...map.keys()].sort()).toEqual([
+      'images/shots/c.jpg',
+      'manifest.json',
+      'ref.jpg',
+      'ref.jpg.json',
+      'sensors.json',
+    ]);
+    expect(parsed(map.get('ref.jpg.json'))).toEqual({ labeled_complete: true, labels: [] });
     const reread = await R49Archive.load(memoryFiles(map));
-    expect(reread.getManifest().images.map(i => [i.filename, i.labeled_complete])).toEqual([
-      ['a.jpg', true],
-      ['shots/c.jpg', false],
+    expect(reread.getImages().map(i => [i.filename, i.labeled_complete])).toEqual([
+      ['images/shots/c.jpg', false],
+      ['ref.jpg', true],
     ]);
     expect(reread.imageMismatches()).toEqual([]);
   });
 
-  it('is written whole by a new archive given a manifest', async () => {
+  it('is written whole by a new archive given a manifest and sensors', async () => {
     const map = new Map<string, Uint8Array>();
     const archive = new R49Archive(memoryFiles(map));
-    archive.setManifest(JSON.parse(new TextDecoder().decode(manifest())));
-    await archive.addImage('a.jpg', JPEG);
+    archive.setManifest(parsed(manifest()));
+    archive.setSensors([{ id: 's1', x: 1, y: 2 }]);
+    await archive.addImage('ref.jpg', JPEG);
     await archive.save();
-    expect([...map.keys()]).toEqual(['a.jpg', 'manifest.json']);
-    expect(filenames(map.get('manifest.json'))).toEqual(['a.jpg']);
+    expect([...map.keys()]).toEqual(['ref.jpg', 'sensors.json', 'manifest.json']);
+    expect(parsed(map.get('manifest.json')).reference).toBe('ref.jpg');
+    expect(parsed(map.get('sensors.json'))).toEqual({ sensors: [{ id: 's1', x: 1, y: 2 }] });
   });
 });
 
 describe('reading', () => {
   it('refuses files with no manifest', async () => {
-    const err = await thrown(() => R49Archive.load(memoryFiles(new Map([['a.jpg', JPEG]]))));
+    const err = await thrown(() => R49Archive.load(memoryFiles(new Map([['ref.jpg', JPEG]]))));
     expect((err as R49Error).rule).toBe('archive/no-manifest');
   });
 
-  it('refuses a manifest that breaks a format rule', async () => {
-    const files = memoryFiles(new Map([['manifest.json', new TextEncoder().encode('{')]]));
-    expect(((await thrown(() => R49Archive.load(files))) as R49Error).rule).toBe('manifest/not-json');
+  it('refuses a manifest, a label file or a sensors file that breaks a format rule', async () => {
+    const broken = [
+      { 'manifest.json': new TextEncoder().encode('{') },
+      { 'manifest.json': manifest(), 'ref.jpg': JPEG, 'ref.jpg.json': new TextEncoder().encode('{') },
+      { 'manifest.json': manifest(), 'sensors.json': new TextEncoder().encode('{') },
+    ];
+    for (const held of broken) {
+      const files = memoryFiles(new Map(Object.entries(held)));
+      expect(((await thrown(() => R49Archive.load(files))) as R49Error).rule).toBe('manifest/not-json');
+    }
+  });
+
+  it('refuses a version 4 manifest', async () => {
+    const v4 = json({ version: 4, id: 'x', layout: { scale: 'HO' }, camera: { resolution: { width: 1, height: 1 } }, images: [] });
+    const err = await thrown(() => R49Archive.load(memoryFiles(new Map([['manifest.json', v4]]))));
+    expect((err as R49Error).rule).toBe('manifest/version');
+  });
+
+  it('reads no label file beside no image', async () => {
+    const files = recording({ 'manifest.json': manifest(), 'ref.jpg': JPEG, 'images/gone.jpg.json': json({}) });
+    const archive = await R49Archive.load(files.files);
+    expect(files.reads).toEqual(['manifest.json']);
+    expect(archive.imageMismatches()).toEqual([{ rule: 'images/orphan', filename: 'images/gone.jpg.json' }]);
   });
 
   it('passes on what the files throw, which is no R49Error', async () => {
@@ -135,7 +171,7 @@ describe('reading', () => {
     const files = recording({ 'manifest.json': manifest(), x: JPEG });
     const archive = await R49Archive.load(files.files);
     files.reads.length = 0;
-    for (const name of ['../x', '/x', '', './manifest.json', 'shots/']) {
+    for (const name of ['../x', '/x', '', './manifest.json', 'images/']) {
       expect(await archive.getImage(name)).toBe(null);
     }
     expect(files.reads).toEqual([]);
@@ -146,36 +182,36 @@ describe('reading', () => {
       'manifest.json': manifest('.a.jpg'),
       '.a.jpg': JPEG,
       '.git/config': JPEG,
-      'shots/.DS_Store': JPEG,
+      'images/.DS_Store': JPEG,
     });
     const archive = await R49Archive.load(files.files);
     files.reads.length = 0;
-    for (const name of ['.git/config', 'shots/.DS_Store', '.a.jpg']) {
+    for (const name of ['.git/config', 'images/.DS_Store', '.a.jpg']) {
       expect(await archive.getImage(name)).toBe(null);
     }
     expect(files.reads).toEqual([]);
     expect(archive.listEntries()).toEqual(['manifest.json']);
-    expect(archive.getManifest().images[0].filename).toBe('.a.jpg');
+    expect(archive.getImages()).toEqual([]);
     expect(archive.imageMismatches()).toEqual([{ rule: 'images/missing', filename: '.a.jpg' }]);
   });
 
   it('returns an added image without reading, and does not read a removed one', async () => {
-    const files = recording({ 'manifest.json': manifest('a.jpg'), 'a.jpg': JPEG });
+    const files = recording({ 'manifest.json': manifest(), 'ref.jpg': JPEG });
     const archive = await R49Archive.load(files.files);
     files.reads.length = 0;
-    await archive.addImage('b.jpg', OTHER);
-    expect(await archive.getImage('b.jpg')).toEqual(OTHER);
-    archive.removeImage('a.jpg');
-    expect(await archive.getImage('a.jpg')).toBe(null);
+    await archive.addImage('images/b.jpg', OTHER);
+    expect(await archive.getImage('images/b.jpg')).toEqual(OTHER);
+    archive.removeImage('ref.jpg');
+    expect(await archive.getImage('ref.jpg')).toBe(null);
     expect(files.reads).toEqual([]);
-    expect(archive.listEntries()).toEqual(['b.jpg', 'manifest.json']);
+    expect(archive.listEntries()).toEqual(['images/b.jpg', 'manifest.json']);
   });
 
   it('holds a name removed and added again as the new bytes', async () => {
-    const archive = await R49Archive.load(memoryFiles(new Map([['manifest.json', manifest('a.jpg')], ['a.jpg', JPEG]])));
-    archive.removeImage('a.jpg');
-    await archive.addImage('a.jpg', OTHER);
-    expect(await archive.getImage('a.jpg')).toEqual(OTHER);
+    const archive = await R49Archive.load(memoryFiles(new Map([['manifest.json', manifest()], ['ref.jpg', JPEG]])));
+    archive.removeImage('ref.jpg');
+    await archive.addImage('ref.jpg', OTHER);
+    expect(await archive.getImage('ref.jpg')).toEqual(OTHER);
   });
 });
 
@@ -184,32 +220,42 @@ describe('adding an image', () => {
 
   it('refuses a name the format refuses', async () => {
     const archive = await empty();
-    for (const name of ['./a.jpg', 'a/./b.jpg', 'a//b.jpg', 'a/']) {
+    for (const name of ['./a.jpg', 'images/./b.jpg', 'images//b.jpg', 'images/']) {
       expect(((await thrown(() => archive.addImage(name, JPEG))) as R49Error).rule).toBe('manifest/filename');
     }
-    expect(archive.getManifest().images).toEqual([]);
+    expect(archive.getImages()).toEqual([]);
   });
 
   it('refuses a dot path, which an archive ignores', async () => {
     const archive = await empty();
-    for (const name of ['.a.jpg', 'shots/.a.jpg']) {
+    for (const name of ['.a.jpg', 'images/.a.jpg']) {
       expect(((await thrown(() => archive.addImage(name, JPEG))) as R49Error).rule).toBe('images/missing');
     }
-    expect(archive.getManifest().images).toEqual([]);
+    expect(archive.getImages()).toEqual([]);
   });
 
   it('takes an ArrayBuffer or a Blob as well as bytes', async () => {
     const archive = await empty();
-    await archive.addImage('a.jpg', JPEG.slice().buffer);
-    await archive.addImage('b.jpg', new Blob([JPEG]));
-    expect(await archive.getImage('a.jpg')).toEqual(JPEG);
-    expect(await archive.getImage('b.jpg')).toEqual(JPEG);
+    await archive.addImage('images/a.jpg', JPEG.slice().buffer);
+    await archive.addImage('images/b.jpg', new Blob([JPEG]));
+    expect(await archive.getImage('images/a.jpg')).toEqual(JPEG);
+    expect(await archive.getImage('images/b.jpg')).toEqual(JPEG);
   });
 });
 
 describe('save', () => {
+  /** An archive of the reference image and `names` under images/, each with a label file. */
   const start = async (...names: string[]) => {
-    const files = recording({ 'manifest.json': manifest(...names), ...Object.fromEntries(names.map(name => [name, JPEG])) });
+    const held: Record<string, Uint8Array> = {
+      'manifest.json': manifest(),
+      'ref.jpg': JPEG,
+      'sensors.json': json({ sensors: [{ id: 's1', x: 1, y: 2 }, { id: 's2', x: 3, y: 4 }] }),
+    };
+    for (const name of names) {
+      held[name] = JPEG;
+      held[`${name}.json`] = json({ labeled_complete: true, labels: [car] });
+    }
+    const files = recording(held);
     return { files, archive: await R49Archive.load(files.files) };
   };
 
@@ -217,18 +263,82 @@ describe('save', () => {
     await thrown(() => new R49Archive(memoryFiles()).save());
   });
 
-  it('writes images, then the manifest, then removals', async () => {
-    const { files, archive } = await start('a.jpg', 'b.jpg');
-    await archive.addImage('c.jpg', OTHER);
-    await archive.addImage('d.jpg', NEW);
-    archive.removeImage('a.jpg');
-    archive.removeImage('b.jpg');
+  it('writes nothing when nothing changed', async () => {
+    const { files, archive } = await start('images/a.jpg', 'images/b.jpg');
+    await archive.save();
+    expect(files.calls).toEqual([]);
+  });
+
+  it('after one label changes, writes that image\'s label file and no other file', async () => {
+    const { files, archive } = await start('images/a.jpg', 'images/b.jpg');
+    archive.getImages()[1].labels[0].p1 = { x: 30, y: 40 };
 
     await archive.save();
 
-    expect(files.calls).toEqual(['write c.jpg', 'write d.jpg', 'write manifest.json', 'remove a.jpg', 'remove b.jpg']);
-    expect(files.map.get('c.jpg')).toEqual(OTHER);
-    expect(filenames(files.map.get('manifest.json'))).toEqual(['c.jpg', 'd.jpg']);
+    expect(files.calls).toEqual(['write images/b.jpg.json']);
+    expect(parsed(files.map.get('images/b.jpg.json')).labels[0].p1).toEqual({ x: 30, y: 40 });
+  });
+
+  it('after a sensor moves, writes sensors.json and no other file', async () => {
+    const { files, archive } = await start('images/a.jpg');
+    archive.getSensors()[1].x = 30;
+
+    await archive.save();
+
+    expect(files.calls).toEqual(['write sensors.json']);
+    expect(parsed(files.map.get('sensors.json')).sensors[1]).toEqual({ id: 's2', x: 30, y: 4 });
+  });
+
+  it('after the layout changes, writes manifest.json and no other file', async () => {
+    const { files, archive } = await start('images/a.jpg');
+    archive.getManifest().layout.name = 'west';
+    await archive.save();
+    expect(files.calls).toEqual(['write manifest.json']);
+  });
+
+  it('removes sensors.json when no sensor is left', async () => {
+    const { files, archive } = await start();
+    archive.setSensors([]);
+    await archive.save();
+    expect(files.calls).toEqual(['remove sensors.json']);
+  });
+
+  it('gives an added image a label file only once it has a label', async () => {
+    const { files, archive } = await start();
+    await archive.addImage('images/a.jpg', OTHER);
+    await archive.save();
+    expect(files.calls).toEqual(['write images/a.jpg']);
+    files.calls.length = 0;
+
+    archive.getImages()[0].checked = [{ x: 1, y: 1 }];
+    await archive.save();
+    expect(files.calls).toEqual(['write images/a.jpg.json']);
+  });
+
+  it('writes images, then label files, then sensors.json, then the manifest, then removals', async () => {
+    const { files, archive } = await start('images/a.jpg', 'images/b.jpg');
+    await archive.addImage('images/c.jpg', OTHER);
+    await archive.addImage('images/d.jpg', NEW);
+    archive.getImages().find(i => i.filename === 'images/c.jpg')!.labeled_complete = true;
+    archive.getSensors().pop();
+    archive.getManifest().layout.name = 'west';
+    archive.removeImage('images/a.jpg');
+    archive.removeImage('images/b.jpg');
+
+    await archive.save();
+
+    expect(files.calls).toEqual([
+      'write images/c.jpg',
+      'write images/d.jpg',
+      'write images/c.jpg.json',
+      'write sensors.json',
+      'write manifest.json',
+      'remove images/a.jpg',
+      'remove images/a.jpg.json',
+      'remove images/b.jpg',
+      'remove images/b.jpg.json',
+    ]);
+    expect(files.map.get('images/c.jpg')).toEqual(OTHER);
   });
 
   it('removes an orphan removed here', async () => {
@@ -236,139 +346,151 @@ describe('save', () => {
     const archive = await R49Archive.load(files.files);
     archive.removeImage('stray.jpg');
     await archive.save();
-    expect(files.calls).toEqual(['write manifest.json', 'remove stray.jpg']);
+    expect(files.calls).toEqual(['remove stray.jpg']);
   });
 
-  it('writes only the manifest on a second call with no edits', async () => {
-    const { files, archive } = await start('a.jpg');
-    await archive.addImage('b.jpg', OTHER);
-    archive.removeImage('a.jpg');
+  it('writes nothing on a second call with no edits', async () => {
+    const { files, archive } = await start('images/a.jpg');
+    await archive.addImage('images/b.jpg', OTHER);
+    archive.removeImage('images/a.jpg');
     await archive.save();
     files.calls.length = 0;
 
     await archive.save();
 
-    expect(files.calls).toEqual(['write manifest.json']);
+    expect(files.calls).toEqual([]);
   });
 
   it('writes a name removed and added again with the new bytes, and does not remove it', async () => {
-    const { files, archive } = await start('a.jpg');
-    archive.removeImage('a.jpg');
-    await archive.addImage('a.jpg', OTHER);
+    const { files, archive } = await start('images/a.jpg');
+    archive.removeImage('images/a.jpg');
+    await archive.addImage('images/a.jpg', OTHER);
 
     await archive.save();
 
-    expect(files.calls).toEqual(['write a.jpg', 'write manifest.json']);
-    expect(files.map.get('a.jpg')).toEqual(OTHER);
+    expect(files.calls).toEqual(['write images/a.jpg', 'write images/a.jpg.json']);
+    expect(files.map.get('images/a.jpg')).toEqual(OTHER);
+    expect(parsed(files.map.get('images/a.jpg.json'))).toEqual({ labeled_complete: false, labels: [] });
   });
 
-  it('writes no manifest after a rejected write, and the next call writes the image and the manifest', async () => {
-    const files = recording({ 'manifest.json': manifest() }, ['write a.jpg']);
+  it('writes no label file after a rejected image write, and the next call writes both', async () => {
+    const files = recording({ 'manifest.json': manifest() }, ['write images/a.jpg']);
     const archive = await R49Archive.load(files.files);
-    await archive.addImage('a.jpg', OTHER);
+    await archive.addImage('images/a.jpg', OTHER);
+    archive.getImages()[0].labeled_complete = true;
 
     await thrown(() => archive.save());
 
     expect(files.calls).toEqual([]);
-    expect(await archive.getImage('a.jpg')).toEqual(OTHER);
+    expect(await archive.getImage('images/a.jpg')).toEqual(OTHER);
     await archive.save();
-    expect(files.calls).toEqual(['write a.jpg', 'write manifest.json']);
+    expect(files.calls).toEqual(['write images/a.jpg', 'write images/a.jpg.json']);
   });
 
   it('does not write again what a call wrote before a write was rejected', async () => {
-    const files = recording({ 'manifest.json': manifest() }, ['write b.jpg']);
+    const files = recording({ 'manifest.json': manifest() }, ['write images/b.jpg']);
     const archive = await R49Archive.load(files.files);
-    await archive.addImage('a.jpg', OTHER);
-    await archive.addImage('b.jpg', NEW);
+    await archive.addImage('images/a.jpg', OTHER);
+    await archive.addImage('images/b.jpg', NEW);
     await thrown(() => archive.save());
     files.calls.length = 0;
     await archive.save();
-    expect(files.calls).toEqual(['write b.jpg', 'write manifest.json']);
+    expect(files.calls).toEqual(['write images/b.jpg']);
+  });
+
+  it('retries a rejected label file write on the next call', async () => {
+    const { files, archive } = await start('images/a.jpg');
+    const rejecting = recording(Object.fromEntries(files.map), ['write images/a.jpg.json']);
+    const again = await R49Archive.load(rejecting.files);
+    again.getImages()[0].labeled_complete = false;
+    await thrown(() => again.save());
+    await again.save();
+    expect(rejecting.calls).toEqual(['write images/a.jpg.json']);
+    expect(archive).not.toBeNull();
   });
 
   it('retries a rejected remove on the next call', async () => {
-    const files = recording({ 'manifest.json': manifest('a.jpg'), 'a.jpg': JPEG }, ['remove a.jpg']);
+    const files = recording({ 'manifest.json': manifest(), 'images/a.jpg': JPEG }, ['remove images/a.jpg']);
     const archive = await R49Archive.load(files.files);
-    archive.removeImage('a.jpg');
+    archive.removeImage('images/a.jpg');
     await thrown(() => archive.save());
     files.calls.length = 0;
     await archive.save();
-    expect(files.calls).toEqual(['write manifest.json', 'remove a.jpg']);
+    expect(files.calls).toEqual(['remove images/a.jpg']);
   });
 
   it('removes on a later call an image an earlier call wrote', async () => {
     const { files, archive } = await start();
-    await archive.addImage('a.jpg', OTHER);
+    await archive.addImage('images/a.jpg', OTHER);
     await archive.save();
     files.calls.length = 0;
-    archive.removeImage('a.jpg');
+    archive.removeImage('images/a.jpg');
     await archive.save();
-    expect(files.calls).toEqual(['write manifest.json', 'remove a.jpg']);
+    expect(files.calls).toEqual(['remove images/a.jpg']);
   });
 
-  it('leaves an image added during a call out of that manifest, and writes it next', async () => {
+  it('leaves an image added during a call for the next call', async () => {
     const { files, archive } = await start();
-    await archive.addImage('a.jpg', OTHER);
-    files.during = () => archive.addImage('late.jpg', NEW);
+    await archive.addImage('images/a.jpg', OTHER);
+    files.during = () => archive.addImage('images/late.jpg', NEW);
 
     await archive.save();
 
-    expect(files.calls).toEqual(['write a.jpg', 'write manifest.json']);
-    expect(filenames(files.map.get('manifest.json'))).toEqual(['a.jpg']);
+    expect(files.calls).toEqual(['write images/a.jpg']);
     files.calls.length = 0;
     await archive.save();
-    expect(files.calls).toEqual(['write late.jpg', 'write manifest.json']);
-    expect(files.map.get('late.jpg')).toEqual(NEW);
+    expect(files.calls).toEqual(['write images/late.jpg']);
+    expect(files.map.get('images/late.jpg')).toEqual(NEW);
   });
 
   it('keeps for the next call new bytes added under a name while it was being written', async () => {
     const { files, archive } = await start();
-    await archive.addImage('a.jpg', OTHER);
-    files.during = () => archive.addImage('a.jpg', NEW);
+    await archive.addImage('images/a.jpg', OTHER);
+    files.during = () => archive.addImage('images/a.jpg', NEW);
 
     await archive.save();
 
-    expect(files.map.get('a.jpg')).toEqual(OTHER);
+    expect(files.map.get('images/a.jpg')).toEqual(OTHER);
     await archive.save();
-    expect(files.map.get('a.jpg')).toEqual(NEW);
+    expect(files.map.get('images/a.jpg')).toEqual(NEW);
   });
 
   it('removes on the next call an image removed during a call that wrote it', async () => {
     const { files, archive } = await start();
-    await archive.addImage('a.jpg', OTHER);
-    files.during = () => archive.removeImage('a.jpg');
+    await archive.addImage('images/a.jpg', OTHER);
+    files.during = () => archive.removeImage('images/a.jpg');
 
     await archive.save();
 
-    expect(files.calls).toEqual(['write a.jpg', 'write manifest.json']);
+    expect(files.calls).toEqual(['write images/a.jpg']);
     files.calls.length = 0;
     await archive.save();
-    expect(files.calls).toEqual(['write manifest.json', 'remove a.jpg']);
+    expect(files.calls).toEqual(['remove images/a.jpg']);
   });
 
   it('holds no written image, and getImage reads it', async () => {
     const { files, archive } = await start();
-    await archive.addImage('a.jpg', OTHER);
+    await archive.addImage('images/a.jpg', OTHER);
     await archive.save();
     files.reads.length = 0;
-    expect(await archive.getImage('a.jpg')).toEqual(OTHER);
-    expect(files.reads).toEqual(['a.jpg']);
+    expect(await archive.getImage('images/a.jpg')).toEqual(OTHER);
+    expect(files.reads).toEqual(['images/a.jpg']);
   });
 
-  it('never removes a dot path the manifest named, which the archive ignores', async () => {
-    const files = recording({ 'manifest.json': manifest('.git/config'), '.git/config': JPEG });
+  it('never removes a dot path, which the archive ignores', async () => {
+    const files = recording({ 'manifest.json': manifest(), '.git/config': JPEG });
     const archive = await R49Archive.load(files.files);
     archive.removeImage('.git/config');
     await archive.save();
-    expect(files.calls).toEqual(['write manifest.json']);
+    expect(files.calls).toEqual([]);
   });
 
-  it('never removes the manifest, even when an image entry names it', async () => {
-    const files = recording({ 'manifest.json': manifest('manifest.json') });
+  it('never removes the manifest', async () => {
+    const files = recording({ 'manifest.json': manifest() });
     const archive = await R49Archive.load(files.files);
     archive.removeImage('manifest.json');
     await archive.save();
-    expect(files.calls).toEqual(['write manifest.json']);
+    expect(files.calls).toEqual([]);
   });
 });
 
@@ -378,20 +500,34 @@ describe('a folder on disk', () => {
   it('is read, changed and written back, with nothing left beside the files', async () => {
     const root = await folder();
     try {
-      await mkdir(join(root, 'shots'));
-      await writeFile(join(root, 'manifest.json'), manifest('shots/a.jpg'));
-      await writeFile(join(root, 'shots', 'a.jpg'), JPEG);
+      await mkdir(join(root, 'images', 'shots'), { recursive: true });
+      await writeFile(join(root, 'manifest.json'), manifest());
+      await writeFile(join(root, 'ref.jpg'), JPEG);
+      await writeFile(join(root, 'images', 'shots', 'a.jpg'), JPEG);
+      await writeFile(join(root, 'images', 'shots', 'a.jpg.json'), json({ labels: [car] }));
       const archive = await R49Archive.load(folderFiles(root));
-      expect(await archive.getImage('shots/a.jpg')).toEqual(JPEG);
-      await archive.addImage('more/b.jpg', OTHER);
-      archive.removeImage('shots/a.jpg');
+      expect(await archive.getImage('images/shots/a.jpg')).toEqual(JPEG);
+      await archive.addImage('images/more/b.jpg', OTHER);
+      archive.getImages().find(i => i.filename === 'images/more/b.jpg')!.labeled_complete = true;
+      archive.removeImage('images/shots/a.jpg');
 
       await archive.save();
 
-      expect(new Uint8Array(await readFile(join(root, 'more', 'b.jpg')))).toEqual(OTHER);
-      expect((await readdir(root, { recursive: true })).sort()).toEqual(['manifest.json', 'more', 'more/b.jpg', 'shots']);
+      expect(new Uint8Array(await readFile(join(root, 'images', 'more', 'b.jpg')))).toEqual(OTHER);
+      expect((await readdir(root, { recursive: true })).sort()).toEqual([
+        'images',
+        'images/more',
+        'images/more/b.jpg',
+        'images/more/b.jpg.json',
+        'images/shots',
+        'manifest.json',
+        'ref.jpg',
+      ]);
       const reread = await R49Archive.load(folderFiles(root));
-      expect(reread.getManifest().images.map(i => i.filename)).toEqual(['more/b.jpg']);
+      expect(reread.getImages().map(i => [i.filename, i.labeled_complete])).toEqual([
+        ['images/more/b.jpg', true],
+        ['ref.jpg', false],
+      ]);
       expect(reread.imageMismatches()).toEqual([]);
     } finally {
       await rm(root, { recursive: true, force: true });

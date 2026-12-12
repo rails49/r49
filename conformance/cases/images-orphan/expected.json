@@ -1,5 +1,10 @@
 {
-  "description": "The folder holds a file no image names. The archive loads and reports it.",
+  "description": "The folder holds a second image at its root, which is not the reference image. The archive loads and reports it.",
   "result": "accept",
-  "image_mismatches": [{ "rule": "images/orphan", "filename": "b.jpg" }]
+  "image_mismatches": [
+    {
+      "rule": "images/orphan",
+      "filename": "b.jpg"
+    }
+  ]
 }

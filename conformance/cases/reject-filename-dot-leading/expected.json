@@ -1,5 +1,5 @@
 {
-  "description": "A filename whose first segment is exactly ., which would name a file outside the archive's own path.",
+  "description": "A reference image filename whose first segment is exactly ., which would name a file outside the archive's own path.",
   "result": "reject",
   "rule": "manifest/filename"
 }

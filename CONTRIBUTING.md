@@ -98,15 +98,22 @@ The corpus stores each archive as a folder:
 ```
 archives/<your-github-handle>/<slug>.r49/
   manifest.json
-  <image files>
+  <reference image>
+  <reference image>.json
+  images/
+    <image file>
+    <image file>.json
 ```
+
+Each image's labels are in its label file beside it. An archive in the corpus
+has no `sensors.json`.
 
 1. Choose a slug: lowercase, digits, hyphens. `cars 0-10` becomes `cars-0-10`.
    CI blocks anything else, because spaces break the tooling that walks the
    changed files.
 2. Unpack the `.r49` file the editor saves into a folder of that name under
-   `archives/<your-github-handle>/`, so that `manifest.json` and the images sit
-   at the folder's root. CI refuses a `.r49` under `archives/` that is a file and
+   `archives/<your-github-handle>/`, so that `manifest.json` and the reference
+   image sit at the folder's root. CI refuses a `.r49` under `archives/` that is a file and
    not a folder.
 
    ```bash
@@ -116,14 +123,15 @@ archives/<your-github-handle>/<slug>.r49/
 3. Open a pull request and confirm the three statements in the template.
 
 To change an archive that is already merged, edit it and save it. Delete the
-contents of its folder, then unpack the new save into it. Keep its id and its image filenames: other projects refer to
-an image by archive id and filename, and CI warns when an update removes or
+contents of its folder, then unpack the new save into it. Keep its id and its image paths: other projects refer to
+an image by archive id and path, and CI warns when an update removes or
 renames one.
 
 ### The held-out list
 
 [`archives/held-out.txt`](archives/held-out.txt) names the images no model of
-the project trains on, one `<archive id>/<filename>` per line. CI refuses an
+the project trains on, one `<archive id>/<path>` per line, the image's path
+from the archive's root. CI refuses an
 entry that names no image in the corpus.
 
 - When you add an archive, name about one of its placements in five on the
@@ -142,7 +150,7 @@ images are merged, you can delete them on the box to make room. To start over
 after the camera moved, start a new archive, with a new id, on the box.
 
 To remove an image from the corpus, open a pull request that deletes its file
-and its entry in the manifest.
+and its label file.
 
 ### What review consists of
 
@@ -152,7 +160,7 @@ the editor, including one you marked complete, chosen using that table. They
 look at whether the boxes land on cars.
 
 For an update, CI also names the images it adds, the images whose labels it
-changes, and whether the layout (calibration, sensors, tracks, scale) changed.
+changes, and whether the layout (calibration, tracks, scale) changed.
 The maintainer samples the three images from those added or relabeled, and
 opens the layout whenever it changed.
 

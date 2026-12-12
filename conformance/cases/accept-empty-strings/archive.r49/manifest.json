@@ -1,0 +1,20 @@
+{
+  "version": 5,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "HO",
+    "calibration": {
+      "points": []
+    },
+    "name": "",
+    "description": "",
+    "contact": ""
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "reference": "a.jpg"
+}

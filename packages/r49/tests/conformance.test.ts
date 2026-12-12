@@ -69,17 +69,19 @@ describe('archives the writer produces pass as cases', () => {
   });
 
   const written: Array<[string, (archive: InstanceType<typeof R49Archive>) => Promise<void>]> = [
-    ['an empty archive', async archive => {
+    ['an archive of only a reference image', async archive => {
       archive.setManifest({
-        version: 4,
+        version: 5,
         id: 'aBcDeFgHiJk',
         layout: { scale: 'HO' },
         camera: { resolution: { width: 1920, height: 1080 } },
+        reference: 'a.jpg',
       } as ManifestData);
+      await archive.addImage('a.jpg', jpeg);
     }],
-    ['a labeled, calibrated archive with a camera height', async archive => {
+    ['a labeled, calibrated archive with a camera height and sensors', async archive => {
       archive.setManifest({
-        version: 4,
+        version: 5,
         id: 'aBcDeFgHiJk',
         layout: {
           name: 'Yard',
@@ -89,18 +91,19 @@ describe('archives the writer produces pass as cases', () => {
             camera_height_mm: 1150,
             reference_height_mm: 85,
           },
-          sensors: [{ id: 's1', x: 5, y: 6, name: 'siding 3' }],
         },
         camera: { resolution: { width: 1920, height: 1080 }, model: 'Pi HQ' },
-        images: [],
-      } as unknown as ManifestData);
+        reference: 'a.jpg',
+      } as ManifestData);
+      archive.setSensors([{ id: 's1', x: 5, y: 6, name: 'siding 3' }]);
       await archive.addImage('a.jpg', jpeg);
-      await archive.addImage('shots/b.jpg', jpeg);
-      archive.getManifest().images[0].labels.push(
+      await archive.addImage('images/shots/b.jpg', jpeg);
+      const [a, b] = archive.getImages();
+      a.labels.push(
         { id: 'a', class: 'stock', p0: { x: 1, y: 2 }, p1: { x: 3, y: 4 }, provenance: 'human' },
         { id: 'b', class: 'stock.loco', p0: { x: 1, y: 2 }, p1: { x: 3, y: 4 }, provenance: 'corrected', proposed_by: 'v1' },
       );
-      archive.getManifest().images[1].labeled_complete = true;
+      b.labeled_complete = true;
     }],
   ];
 

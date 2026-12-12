@@ -1,0 +1,5 @@
+{
+  "description": "A version 4 archive, the frozen one rails49/occupancy wrote in August 2026: refused on the version. No reader converts.",
+  "result": "reject",
+  "rule": "manifest/version"
+}

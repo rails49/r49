@@ -1,4 +1,6 @@
-"""The v4 manifest: its shape, and parsing it under every format rule.
+"""The v5 archive's three kinds of JSON file, the manifest, an image's label
+file and the sensors file: their shapes, and parsing them under every format
+rule.
 
 Every model forbids unknown keys and validates strictly. An unknown key is
 refused, not dropped: a reader that dropped it would save a newer archive
@@ -10,7 +12,7 @@ from __future__ import annotations
 
 import json
 from itertools import pairwise
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, TypeVar
 
 from pydantic import (
     AfterValidator,
@@ -27,9 +29,9 @@ from pydantic_core import ErrorDetails, PydanticCustomError
 from .data import SCALE_TO_RATIO
 from .errors import FormatRule, R49Error
 
-MANIFEST_VERSION: Final = 4
+MANIFEST_VERSION: Final = 5
 """The format version this package reads. Anything else is refused on the
-version alone; there is no version 3 path."""
+version alone, and nothing here converts an older version."""
 
 VALID_SCALES: Final[tuple[str, ...]] = tuple(SCALE_TO_RATIO)
 """Every valid scale name, in the order ``data.json`` defines them."""
@@ -40,6 +42,13 @@ def stays_in_archive(filename: str) -> bool:
     empty, ``.`` or ``..``, which also refuses a leading ``/``. Only a whole segment
     climbs: ``frame..jpg`` goes nowhere."""
     return not any(segment in ("", ".", "..") for segment in filename.split("/"))
+
+
+def is_reference_name(name: str) -> bool:
+    """Whether ``name`` is one the manifest's ``reference`` may hold: a file at
+    the archive's root, so one segment that is not empty, ``.`` or ``..``, and
+    not a name ending in ``.json``, which is a label file's."""
+    return stays_in_archive(name) and "/" not in name and not name.endswith(".json")
 
 
 def _whole(value: object) -> object:
@@ -208,33 +217,39 @@ class CarLabel(_Strict):
         return self
 
 
-class Image(_Strict):
-    """One photograph of the layout, and the cars labeled in it."""
+class LabelFile(_Strict):
+    """An image's label file: the cars labeled in it."""
 
-    filename: str
     labeled_complete: bool = False
     labels: list[CarLabel] = []
     checked: list[Point] = []
     """Checked points: where a person asserted, after a model disagreed, that the
     labels are right."""
 
-    @field_validator("filename")
-    @classmethod
-    def _stays_in_archive(cls, filename: str) -> str:
-        if not stays_in_archive(filename):
-            raise PydanticCustomError(
-                "filename",
-                "filename {filename!r} is absolute or has an empty, . or .. segment: "
-                "it must stay inside the archive",
-                {"filename": filename},
-            )
-        return filename
-
     @field_validator("labels")
     @classmethod
     def _unique_label_ids(cls, labels: list[CarLabel]) -> list[CarLabel]:
         _unique_ids("label", labels)
         return labels
+
+
+class Image(LabelFile):
+    """One image of an archive: its path from the archive's root, and its label
+    file's content."""
+
+    filename: str
+
+
+class SensorsFile(_Strict):
+    """``sensors.json``: the layout's sensors."""
+
+    sensors: list[Sensor]
+
+    @field_validator("sensors")
+    @classmethod
+    def _unique_sensor_ids(cls, sensors: list[Sensor]) -> list[Sensor]:
+        _unique_ids("sensor", sensors)
+        return sensors
 
 
 class Layout(_Strict):
@@ -245,14 +260,7 @@ class Layout(_Strict):
     contact: str | None = None
     scale: Scale
     calibration: Calibration = Field(default_factory=Calibration)
-    sensors: list[Sensor] = []
     tracks: list[Track] = []
-
-    @field_validator("sensors")
-    @classmethod
-    def _unique_sensor_ids(cls, sensors: list[Sensor]) -> list[Sensor]:
-        _unique_ids("sensor", sensors)
-        return sensors
 
 
 class Resolution(_Strict):
@@ -270,14 +278,30 @@ class Camera(_Strict):
 
 
 class Manifest(_Strict):
-    """A parsed, validated v4 manifest. Absent optional keys read as FORMAT.md
+    """A parsed, validated v5 manifest. Absent optional keys read as FORMAT.md
     says; ``model_fields_set`` tells which were present."""
 
     version: _Integer
     id: _NonEmpty
     layout: Layout
     camera: Camera
-    images: list[Image] = []
+    reference: str
+    """The reference image's filename, at the archive's root."""
+
+    @field_validator("reference")
+    @classmethod
+    def _at_root(cls, reference: str) -> str:
+        if not is_reference_name(reference):
+            raise PydanticCustomError(
+                "filename",
+                "reference {reference!r} is not one filename at the archive's root, "
+                "or ends in .json",
+                {"reference": reference},
+            )
+        return reference
+
+
+_M = TypeVar("_M", bound=BaseModel)
 
 
 def parse_manifest(data: bytes) -> Manifest:
@@ -289,24 +313,51 @@ def parse_manifest(data: bytes) -> Manifest:
     :meth:`r49.R49Archive.image_mismatches` reports the image rules.
 
     :raises R49Error: ``manifest/not-json``, ``manifest/version``,
-        ``manifest/unknown-key``, ``manifest/provenance``,
-        ``manifest/duplicate-id``, ``manifest/filename`` or ``manifest/schema``.
+        ``manifest/unknown-key``, ``manifest/filename`` or ``manifest/schema``.
     """
-    try:
-        # Strict: an invalid byte must not load as U+FFFD (rails49/occupancy#191).
-        # json refuses a leading byte-order mark, as FORMAT.md does.
-        value: object = json.loads(data.decode("utf-8"), parse_constant=_refuse_constant)
-    except ValueError as err:
-        raise R49Error("manifest/not-json", f"manifest.json is not UTF-8 JSON: {err}") from None
-    # A JSON value that is not an object has no version 4.
+    value = _json(data, "manifest.json")
+    # A JSON value that is not an object has no version 5.
     if not isinstance(value, dict):
         value = {}
     manifest: dict[str, Any] = value  # pyright: ignore[reportUnknownVariableType]
     _assert_version(manifest)
+    return _validate(Manifest, manifest, "manifest.json")
+
+
+def parse_label_file(data: bytes, name: str) -> LabelFile:
+    """Parse an image's label file, ``name``, as :func:`parse_manifest` parses a
+    manifest, with no version.
+
+    :raises R49Error: ``manifest/not-json``, ``manifest/unknown-key``,
+        ``manifest/provenance``, ``manifest/duplicate-id`` or ``manifest/schema``.
+    """
+    return _validate(LabelFile, _json(data, name), name)
+
+
+def parse_sensors_file(data: bytes) -> SensorsFile:
+    """Parse ``sensors.json`` as :func:`parse_manifest` parses a manifest, with no
+    version.
+
+    :raises R49Error: ``manifest/not-json``, ``manifest/unknown-key``,
+        ``manifest/duplicate-id`` or ``manifest/schema``.
+    """
+    return _validate(SensorsFile, _json(data, "sensors.json"), "sensors.json")
+
+
+def _json(data: bytes, name: str) -> object:
     try:
-        return Manifest.model_validate(manifest)
+        # Strict: an invalid byte must not load as U+FFFD (rails49/occupancy#191).
+        # json refuses a leading byte-order mark, as FORMAT.md does.
+        return json.loads(data.decode("utf-8"), parse_constant=_refuse_constant)
+    except ValueError as err:
+        raise R49Error("manifest/not-json", f"{name} is not UTF-8 JSON: {err}") from None
+
+
+def _validate(model: type[_M], value: object, name: str) -> _M:
+    try:
+        return model.model_validate(value)
     except ValidationError as err:
-        raise _refusal(err) from None
+        raise _refusal(err, name) from None
 
 
 def _refuse_constant(name: str) -> object:
@@ -315,18 +366,18 @@ def _refuse_constant(name: str) -> object:
 
 
 def _assert_version(manifest: dict[str, Any]) -> None:
-    """Refuse a manifest that is not version 4 before anything else is read."""
+    """Refuse a manifest that is not version 5 before anything else is read."""
     version = manifest.get("version")
     if type(version) in (int, float) and version == MANIFEST_VERSION:
         return
     raise R49Error(
         "manifest/version",
         f"Unsupported manifest version {json.dumps(version)}: this reader reads version "
-        f"{MANIFEST_VERSION} only, and there is no conversion from version 3.",
+        f"{MANIFEST_VERSION} only, and converts no older version.",
     )
 
 
-def _refusal(err: ValidationError) -> R49Error:
+def _refusal(err: ValidationError, name: str) -> R49Error:
     """The R49Error for a failed validation. When several rules are broken at
     once, an unknown key is reported first: it is the one most likely to explain
     the others."""
@@ -339,7 +390,7 @@ def _refusal(err: ValidationError) -> R49Error:
             "manifest/unknown-key",
             f"This archive uses {'a field' if one else 'fields'} this version of rails49-r49 "
             f"does not know ({names}). It may have been written for a newer version of the "
-            f".r49 format, which a newer version of rails49-r49 can read. If manifest.json "
+            f".r49 format, which a newer version of rails49-r49 can read. If {name} "
             f"was edited by hand, check the key {'name' if one else 'names'}.",
         )
     return R49Error(_rule(issues), str(err))

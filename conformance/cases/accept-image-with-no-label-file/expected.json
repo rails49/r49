@@ -1,0 +1,6 @@
+{
+  "description": "The reference image has a label file and an image under images/ has none, which reads as no labels and not labeled complete. The archive has no sensors file, which reads as no sensors.",
+  "result": "accept",
+  "dpt": null,
+  "residual": null
+}

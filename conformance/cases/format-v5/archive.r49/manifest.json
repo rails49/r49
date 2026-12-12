@@ -1,0 +1,65 @@
+{
+  "version": 5,
+  "layout": {
+    "name": "Frozen format fixture",
+    "description": "Written once, never regenerated. See tests/fixtures/README.md.",
+    "scale": "HO",
+    "calibration": {
+      "points": [
+        {
+          "px": {
+            "x": 100,
+            "y": 100
+          },
+          "world": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "px": {
+            "x": 1100,
+            "y": 100
+          },
+          "world": {
+            "x": 1000,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "px": {
+            "x": 1610,
+            "y": 100
+          },
+          "world": {
+            "x": 1500,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "px": {
+            "x": 400,
+            "y": 40
+          },
+          "world": {
+            "x": 200,
+            "y": 0,
+            "z": 300
+          }
+        }
+      ]
+    }
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    },
+    "model": "fixture"
+  },
+  "id": "0PKAbvK57FA",
+  "reference": "frame.jpg"
+}

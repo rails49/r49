@@ -17,9 +17,11 @@ whose span midpoint is this close."""
 _Points = npt.NDArray[np.float64]
 
 
-def placements(archives: Sequence[tuple[str, Manifest, float]]) -> dict[tuple[str, str], int]:
+def placements(
+    archives: Sequence[tuple[str, Manifest, Sequence[Image], float]],
+) -> dict[tuple[str, str], int]:
     """A placement id for each labeled-complete image, by archive name and image
-    filename. ``archives`` holds each archive's name, manifest and DPT.
+    filename. ``archives`` holds each archive's name, manifest, images and DPT.
 
     Two images share a placement when every car in each has a car in the other
     whose span midpoint lies within ``PLACEMENT_G`` times the DPT. An image that
@@ -30,8 +32,8 @@ def placements(archives: Sequence[tuple[str, Manifest, float]]) -> dict[tuple[st
     share no placement."""
     images = [
         (name, manifest, dpt, image)
-        for name, manifest, dpt in archives
-        for image in manifest.images
+        for name, manifest, archive_images, dpt in archives
+        for image in archive_images
         if image.labeled_complete
     ]
     parent = list(range(len(images)))
