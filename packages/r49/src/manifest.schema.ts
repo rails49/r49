@@ -293,6 +293,16 @@ const PointSchema = z
   })
   .strict();
 
+// A checked point: where a person said the labels are right. `reason` is any
+// string; the list in `data.json` is a corpus rule.
+const CheckedPointSchema = z
+  .object({
+    x: finite(),
+    y: finite(),
+    reason: z.string().optional(),
+  })
+  .strict();
+
 const WorldPointSchema = z
   .object({
     x: finite(),
@@ -491,7 +501,7 @@ const LabelFileSchema = z
      * Checked points: where a person asserted, after a model disagreed, that
      * the labels are right. Undefined when the file has none.
      */
-    checked: z.array(PointSchema).optional(),
+    checked: z.array(CheckedPointSchema).optional(),
   })
   .strict();
 
@@ -674,6 +684,7 @@ export function assertManifestVersion(data: unknown): void {
 }
 
 export type Point = z.infer<typeof PointSchema>;
+export type CheckedPoint = z.infer<typeof CheckedPointSchema>;
 export type WorldPoint = z.infer<typeof WorldPointSchema>;
 export type ReferencePoint = z.infer<typeof ReferencePointSchema>;
 export type Calibration = z.infer<typeof CalibrationSchema>;

@@ -24,6 +24,7 @@ from .curve import (
     segment,
     wrap_angle,
 )
+from .data import CHECKED_REASONS
 from .errors import FORMAT_RULES, FormatRule, ImageMismatch, R49Error
 from .manifest import (
     MANIFEST_VERSION,
@@ -31,6 +32,7 @@ from .manifest import (
     Calibration,
     Camera,
     CarLabel,
+    CheckedPoint,
     Click,
     Image,
     LabelFile,
@@ -59,6 +61,7 @@ from .vocabulary import (
 )
 
 __all__ = [
+    "CHECKED_REASONS",
     "FORMAT_RULES",
     "MANIFEST_VERSION",
     "VALID_SCALES",
@@ -67,6 +70,7 @@ __all__ = [
     "CalibrationPair",
     "Camera",
     "CarLabel",
+    "CheckedPoint",
     "Click",
     "FormatRule",
     "Image",

@@ -1,0 +1,6 @@
+{
+  "description": "Checked points with a reason, with none, and with a reason not on the list, which is a corpus rule and not a format rule.",
+  "result": "accept",
+  "dpt": null,
+  "residual": null
+}

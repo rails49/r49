@@ -37,3 +37,10 @@ export const SCALES = Object.keys(SCALE_TO_RATIO) as [Scale, ...Scale[]];
  * required: every stored class is rooted at it.
  */
 export const VOCABULARY: VocabularyNode = data.vocabulary;
+
+/**
+ * Why a model was wrong where a person checked the labels: what a checked
+ * point's `reason` should be. Any string is valid in the format; a reason not
+ * on this list breaks a corpus rule.
+ */
+export const CHECKED_REASONS: readonly string[] = data.checked_reasons;

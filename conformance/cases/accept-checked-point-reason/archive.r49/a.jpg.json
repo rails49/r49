@@ -1,0 +1,18 @@
+{
+  "checked": [
+    {
+      "x": 200,
+      "y": 205,
+      "reason": "shadow or light"
+    },
+    {
+      "x": 400,
+      "y": 300
+    },
+    {
+      "x": 600,
+      "y": 310,
+      "reason": "not on the list"
+    }
+  ]
+}

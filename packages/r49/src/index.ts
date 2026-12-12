@@ -59,6 +59,7 @@ export type {
   Calibration,
   ReferencePoint,
   Point,
+  CheckedPoint,
   WorldPoint,
 } from './manifest.schema.ts';
 
@@ -103,6 +104,11 @@ export {
 // and sensor ids are all minted with it, so it lives with the format whose
 // `id` fields it fills.
 export { make_id } from './uid.ts';
+
+//── Checked point reasons ────────────────────────────────────────────────────
+// The list a checked point's `reason` should come from, read from `data.json`.
+// An editor offers it, and the corpus validator blocks a reason not on it.
+export { CHECKED_REASONS } from './data.ts';
 
 //── Class vocabulary ─────────────────────────────────────────────────────────
 // How the vocabulary in `data.json` is read. Here rather than in a caller

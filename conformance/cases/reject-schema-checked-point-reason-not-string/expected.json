@@ -1,0 +1,5 @@
+{
+  "description": "A checked point whose reason is not a string.",
+  "result": "reject",
+  "rule": "manifest/schema"
+}

@@ -34,7 +34,7 @@ interface Build {
   tracks?: unknown[];
   labels?: Record<string, unknown>[];
   /** The first image's checked points; left out of the manifest when not given. */
-  checked?: { x: number; y: number }[];
+  checked?: { x: number; y: number; reason?: string }[];
   complete?: boolean;
   images?: number;
   /** The bytes of each image, in order; their count overrides `images`. */
@@ -254,6 +254,24 @@ describe('validate', () => {
         })
       );
       expect(edge.errors).toEqual([]);
+    });
+
+    it('blocks a checked point whose reason is not on the list, and passes one on it or with none', async () => {
+      const off = await reportFor(
+        await folder('archives/alice/west-yard.r49', {
+          checked: [{ x: 10, y: 20, reason: 'glare' }],
+        })
+      );
+      expect(codes(off.errors)).toEqual(['images/checked-reason']);
+      expect(off.errors[0].message).toContain('img_0.jpg');
+      expect(off.errors[0].message).toContain('"glare"');
+
+      const listed = await reportFor(
+        await folder('archives/alice/west-yard.r49', {
+          checked: [{ x: 10, y: 20, reason: 'car on the next track' }, { x: 30, y: 40 }],
+        })
+      );
+      expect(listed.errors).toEqual([]);
     });
 
     it('blocks a class outside the vocabulary, segment by segment', async () => {

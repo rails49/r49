@@ -27,7 +27,7 @@ Anything not exported there is internal and may change without notice. Per-
 symbol documentation lives on the declarations in `src/archive.ts` and
 `src/manifest.schema.ts`, where your editor will show it on hover.
 
-The scale table and the vocabulary are in
+The scale table, the vocabulary and the reasons a checked point may give are in
 [`src/data.json`](https://github.com/rails49/r49/blob/main/packages/r49/src/data.json),
 so a reader in another language can load the same numbers. It also holds the
 corpus's recommended DPT, which the validator in `tools/r49-validate/` reads.

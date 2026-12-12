@@ -56,6 +56,8 @@ export const CORPUS_RULES = [
   'images/duplicate',
   /** A checked point lies outside its image. */
   'images/checked',
+  /** A checked point's reason is not on the list in `data.json`. */
+  'images/checked-reason',
   /** A label is `proposed` in an image not labeled complete — model output nobody confirmed. */
   'labels/provenance',
   /** A label's class is not in the vocabulary. */
