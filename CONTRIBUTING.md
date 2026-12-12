@@ -111,6 +111,17 @@ the maintainer, the command says so and ends. Run it again after the merge and
 it cleans the box. [`tools/r49-submit`](tools/r49-submit/README.md) has the
 details.
 
+Review fixes go the same way. A box whose occupancy service keeps a copy of
+the corpus lets you fix labels, correct a track or a reference point under
+the same id, and delete an image, in that copy. `r49-submit` takes every file
+of the copy that differs from the commit the copy is at, with the box's images
+if it has some, into one pull request. It removes the held-out line of each
+deleted image. It lists every deletion and asks before it goes on, and it
+names each archive whose layout changed. It stops when `main` changed one of
+those files since the copy's commit. After the merge the box brings its copy
+to `main`; a box that refuses still holds changes not yet sent, and the
+command says so.
+
 The pull request's description carries the template's three statements.
 Confirm them on its page.
 

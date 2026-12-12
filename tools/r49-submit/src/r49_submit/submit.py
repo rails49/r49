@@ -1,15 +1,19 @@
-"""``r49-submit <address>``: submit a box's labeled-complete images to r49.
+"""``r49-submit <address>``: submit a box's labeled-complete images and review
+fixes to r49.
 
 It deletes from the box the images r49 ``main`` holds, brings the box's
-labeled-complete images into the clone with held-out lines, checks them as CI
-does, opens the pull request, waits for the merge, deletes from the box what
-was merged and has the box bring its copy of the corpus to ``main``.
+labeled-complete images into the clone with held-out lines, takes the review
+fixes made in the box's copy of the corpus, checks them as CI does, opens the
+pull request, waits for the merge, deletes from the box what was merged and
+has the box bring its copy of the corpus to ``main``.
 
 It reads the box's archive through the occupancy service's list route,
 ``GET <address>/archive/``, and each file at ``GET <address>/archive/<path>``.
-It deletes with ``DELETE <address>/archive/<path>`` and has the box follow
-``main`` with ``POST <address>/corpus/main``. It copies files as they are and
-writes no JSON."""
+It deletes with ``DELETE <address>/archive/<path>``. It reads the fixes at
+``GET <address>/corpus/changes`` and each changed file at
+``GET <address>/corpus/<path>``, and has the box follow ``main`` with
+``POST <address>/corpus/main``. It copies files as they are and writes no
+JSON."""
 
 from __future__ import annotations
 
@@ -39,9 +43,11 @@ Run in a clone of r49 on main, signed in with gh. <address> is the box's, as
 http://<box>/live. Deletes from the box the images r49 main holds. Copies the
 box's labeled-complete images, with their label files, and its reference image
 into the archive with the same id under archives/<handle>/, or into a new
-folder there named by the railroad's name and the date. Adds held-out lines,
-runs the validator as CI does, and opens the pull request with merge on green
-turned on. After the merge it deletes from the box what was merged.
+folder there named by the railroad's name and the date. Adds held-out lines.
+Takes the review fixes made in the box's copy of the corpus, and asks before it
+deletes a file. Runs the validator as CI does, and opens the pull request with
+merge on green turned on. After the merge it deletes from the box what was
+merged and has the box bring its copy of the corpus to main.
 
 Exit codes: 0 done, 1 refused with the clone unchanged, 2 the tool failed.
 """
@@ -76,6 +82,8 @@ class Environment:
     validator: list[str]
     """The command that runs r49-validate in the clone."""
     github: GitHub
+    ask: Callable[[str], str]
+    """Asks the person a question and returns the answer."""
     out: Callable[[str], object]
     err: Callable[[str], object]
 
@@ -98,6 +106,20 @@ class _Box:
 
     def read(self, path: str) -> bytes:
         return self._get(quote(path))
+
+    def changes(self) -> dict[str, Any] | None:
+        """The files of the box's copy of the corpus that differ from the
+        commit it is at, or None when the box keeps no copy."""
+        try:
+            return cast(dict[str, Any], json.loads(self._fetch(self._address + "/corpus/changes")))
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            return None
+
+    def read_corpus(self, path: str) -> bytes:
+        """A file of the box's copy of the corpus, by its path under ``archives/``."""
+        return self._fetch(self._address + "/corpus/" + quote(path))
 
     def etag(self) -> str:
         """The manifest's ``ETag``, which every write sends in ``If-Match``."""
@@ -125,8 +147,24 @@ class _Box:
         return None
 
     def _get(self, path: str) -> bytes:
-        with urllib.request.urlopen(self._base + path) as response:
+        return self._fetch(self._base + path)
+
+    def _fetch(self, url: str) -> bytes:
+        with urllib.request.urlopen(url) as response:
             return cast(bytes, response.read())
+
+
+@dataclass(frozen=True)
+class _Fixes:
+    """The review fixes of the box's copy of the corpus that r49 main does not
+    hold, by path under ``archives/``."""
+
+    commit: str
+    changed: dict[str, bytes]
+    deleted: list[str]
+
+    def __bool__(self) -> bool:
+        return bool(self.changed or self.deleted)
 
 
 def _sha256(path: Path) -> str:
@@ -227,60 +265,89 @@ def _submit(address: str, env: Environment) -> int:
     def sends_labels(path: str) -> bool:
         return complete(path) and not (path == reference and shared)
 
-    if not any(sends_labels(path) for path in added):
+    sent = [path for path in added if sends_labels(path)]
+    fixes = _fixes(box, env)
+    if not sent and not fixes:
         env.out("Nothing on the box to submit.\n")
         _follow(box, env)
         return 0
 
     held_out = env.cwd / HELD_OUT
     held_out_text = held_out.read_text() if held_out.exists() else ""
-    lines = _held_out_lines(
-        corpus,
-        [_image(p, labels[p]) for p in added if sends_labels(p)],
-        manifest,
-        set(held_out_text.splitlines()),
+    lines = (
+        _held_out_lines(
+            corpus,
+            [_image(p, labels[p]) for p in sent],
+            manifest,
+            set(held_out_text.splitlines()),
+        )
+        if sent
+        else []
     )
+    removed = _held_out_of(fixes.deleted, env.cwd)
+    kept = [line for line in held_out_text.splitlines() if line not in removed]
+    gone = [line for line in held_out_text.splitlines() if line in removed]
+    if fixes.deleted:
+        env.out(_listing("to delete from the corpus", [f"archives/{p}" for p in fixes.deleted]))
+        if env.ask("Delete these files from the corpus? (yes/no) ").strip().lower() != "yes":
+            raise _Refused("stopped: the answer was not yes.")
 
     # The writes, each image before its label file and the manifest last. A
-    # stop takes back every file and folder written.
-    written: list[Path] = []
+    # stop takes back every change to archives/; the clone had none before.
     new = corpus is None
+    fixed = sorted({"/".join(p.split("/")[:2]) for p in [*fixes.changed, *fixes.deleted]})
+    archives = [folder.relative_to(env.cwd).as_posix()] if sent else []
     code = 2
     try:
-        for path in added:
-            _write(folder / path, box.read(path), written)
-            if sends_labels(path):
-                _write(folder / f"{path}.json", box.read(f"{path}.json"), written)
-        if new:
-            _write(folder / "manifest.json", manifest_bytes, written)
-        if lines:
-            held_out.write_text(held_out_text + "".join(f"{line}\n" for line in lines))
-        code = _validate(folder.relative_to(env.cwd).as_posix(), handle, env)
+        if sent:
+            for path in added:
+                _write(folder / path, box.read(path))
+                if sends_labels(path):
+                    _write(folder / f"{path}.json", box.read(f"{path}.json"))
+            if new:
+                _write(folder / "manifest.json", manifest_bytes)
+        for path, data in fixes.changed.items():
+            _write(env.cwd / "archives" / path, data)
+        for path in fixes.deleted:
+            (env.cwd / "archives" / path).unlink()
+        if lines or gone:
+            held_out.write_text("".join(f"{line}\n" for line in [*kept, *lines]))
+        archives += [f"archives/{a}" for a in fixed if (env.cwd / "archives" / a).is_dir()]
+        code = _validate(list(dict.fromkeys(archives)), handle, env)
     finally:
         if code != 0:
-            for path in reversed(written):
-                path.rmdir() if path.is_dir() else path.unlink()
-            if lines:
-                held_out.write_text(held_out_text)
+            _git(env, "checkout", "-q", "--", "archives")
+            _git(env, "clean", "-fdq", "--", "archives")
     if code != 0:
         env.err("The clone is unchanged.\n")
         return code
 
     heading = folder.relative_to(env.cwd).as_posix()
-    report = "".join(
-        [
+    parts: list[str] = []
+    if sent:
+        parts += [
             f"{heading} (new): {reason}\n" if new else f"{heading}\n",
             _listing("added", added),
             _listing("left alone", left_alone),
             _listing("held out", lines),
         ]
-    )
+    if fixes:
+        layouts = [p.removesuffix("/manifest.json") for p in fixes.changed if _is_manifest(p)]
+        parts += [
+            f"review fixes from the box's copy of the corpus at {fixes.commit[:12]}\n",
+            _listing("changed", [f"archives/{p}" for p in fixes.changed]),
+            _listing("deleted", [f"archives/{p}" for p in fixes.deleted]),
+            _listing("held out removed", gone),
+            *(f"archives/{a}: the layout changed\n" for a in layouts),
+        ]
+    report = "".join(parts)
     env.out(report)
 
     # One commit on a branch from main. The clone's main goes back to
     # r49's main once the branch is pushed.
-    images = sum(1 for path in added if sends_labels(path))
-    title = f"{heading}: {images} image{'s' if images != 1 else ''} from a box"
+    what = [_count(len(sent), "image")] if sent else []
+    what += [_count(len(fixes.changed) + len(fixes.deleted), "review fix")] if fixes else []
+    title = f"{heading if sent else 'archives'}: {' and '.join(what)} from a box"
     _git(env, "add", "-A", "archives")
     _git(env, "commit", "-q", "-m", title)
     branch = f"r49-submit/{manifest.id}-{_git(env, 'rev-parse', '--short=12', 'HEAD').strip()}"
@@ -368,7 +435,10 @@ def _clean(box: _Box, env: Environment) -> None:
 def _follow(box: _Box, env: Environment) -> None:
     stopped = box.follow_main()
     if stopped is not None:
-        env.out(f"The box's copy of the corpus stays where it is: {stopped}\n")
+        env.out(
+            "The box's copy of the corpus holds changes not yet sent, and stays where it is: "
+            f"{stopped}\n"
+        )
 
 
 def _image(path: str, label: r49.LabelFile) -> r49.Image:
@@ -380,16 +450,58 @@ def _image(path: str, label: r49.LabelFile) -> r49.Image:
     )
 
 
-def _write(path: Path, data: bytes, written: list[Path]) -> None:
-    """Writes a file whole, by rename, and adds it to ``written`` after each
-    folder it made for it."""
-    made = [p for p in reversed(path.parents) if not p.exists()]
+def _write(path: Path, data: bytes) -> None:
+    """Writes a file whole, by rename."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    written += made
     part = path.with_name(f".{path.name}.part")
     part.write_bytes(data)
     os.replace(part, path)
-    written.append(path)
+
+
+def _count(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}{'es' if word.endswith('x') else 's'}"
+
+
+def _is_manifest(path: str) -> bool:
+    """Whether a path under ``archives/`` is an archive's manifest."""
+    return len(path.split("/")) == 3 and path.endswith("/manifest.json")
+
+
+def _fixes(box: _Box, env: Environment) -> _Fixes:
+    """The review fixes of the box's copy of the corpus that r49 main does not
+    hold. Stops when main changed one of their files since the copy's commit."""
+    listed = box.changes()
+    if listed is None:
+        return _Fixes("", {}, [])
+    commit = cast(str, listed["commit"])
+    archives = env.cwd / "archives"
+    changed: dict[str, bytes] = {}
+    for path in cast(list[str], listed["changed"]):
+        data = box.read_corpus(path)
+        if not ((archives / path).is_file() and (archives / path).read_bytes() == data):
+            changed[path] = data
+    deleted = [p for p in cast(list[str], listed["deleted"]) if (archives / p).exists()]
+    paths = [f"archives/{p}" for p in [*changed, *deleted]]
+    if paths:
+        moved = _git(env, "diff", "--name-only", commit, "HEAD", "--", *paths).splitlines()
+        if moved:
+            raise _Refused(
+                f"refused: r49 main changed {_joined(moved)} since {commit[:12]}, "
+                "the commit of the box's copy of the corpus."
+            )
+    return _Fixes(commit, changed, deleted)
+
+
+def _held_out_of(deleted: list[str], cwd: Path) -> set[str]:
+    """The held-out lines of the deleted images, from each archive's manifest
+    in the clone."""
+    lines: set[str] = set()
+    for path in deleted:
+        handle, slug, *rest = path.split("/")
+        if path.endswith(".json") or not rest:
+            continue
+        lines.add(f"{_manifest_of(cwd / 'archives' / handle / slug).id}/{'/'.join(rest)}")
+    return lines
 
 
 def _why_new(
@@ -456,11 +568,11 @@ def _held_out_lines(
     return [line[i.filename] for i in new if ids[("", i.filename)] in held_placements]
 
 
-def _validate(folder: str, handle: str, env: Environment) -> int:
-    """Runs the validator over the archive and the held-out list as CI does,
+def _validate(folders: list[str], handle: str, env: Environment) -> int:
+    """Runs the validator over the archives and the held-out list as CI does,
     against the clone's HEAD. Returns 0, 1 on a blocking rule, or 2."""
     archive = subprocess.run(
-        [*env.validator, "--author", handle, "--base", "HEAD", "--", folder],
+        [*env.validator, "--author", handle, "--base", "HEAD", "--", *folders],
         cwd=env.cwd,
         capture_output=True,
         text=True,
@@ -549,6 +661,7 @@ def main() -> None:
         today=date.today,
         validator=["node", str(cwd / "tools/r49-validate/dist/cli.js")],
         github=_GhGitHub(cwd),
+        ask=input,
         out=sys.stdout.write,
         err=sys.stderr.write,
     )
