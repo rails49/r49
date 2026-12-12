@@ -2,5 +2,26 @@
   "description": "The sensors file at the archive's root, with a named sensor and one with no name.",
   "result": "accept",
   "dpt": null,
-  "residual": null
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "s1",
+      "x": 5,
+      "y": 6,
+      "name": "siding 3"
+    },
+    {
+      "id": "s2",
+      "x": 7,
+      "y": 8
+    }
+  ]
 }

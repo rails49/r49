@@ -2,5 +2,29 @@
   "description": "Checked points with a reason, with none, and with a reason not on the list, which is a corpus rule and not a format rule.",
   "result": "accept",
   "dpt": null,
-  "residual": null
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": [
+        {
+          "x": 200,
+          "y": 205,
+          "reason": "shadow or light"
+        },
+        {
+          "x": 400,
+          "y": 300
+        },
+        {
+          "x": 600,
+          "y": 310,
+          "reason": "not on the list"
+        }
+      ]
+    }
+  ],
+  "sensors": []
 }

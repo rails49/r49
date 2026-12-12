@@ -2,5 +2,28 @@
   "description": "Any string is a valid class in the format; the vocabulary is a corpus rule.",
   "result": "accept",
   "dpt": null,
-  "residual": null
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [
+        {
+          "id": "car-1",
+          "class": "not.in.any.vocabulary",
+          "p0": {
+            "x": 10,
+            "y": 20
+          },
+          "p1": {
+            "x": 110,
+            "y": 25
+          },
+          "provenance": "human"
+        }
+      ],
+      "checked": []
+    }
+  ],
+  "sensors": []
 }

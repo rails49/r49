@@ -1,0 +1,35 @@
+{
+  "description": "Symbolic links in the archive. The reference image, its label file and images/b.jpg are links to files outside the archive, and read as those files. images/shots is a link to a folder, which is not followed, so linked/shots/c.jpg is no image. images/broken.jpg is a link to nothing, which is no file. Nothing is reported.",
+  "result": "accept",
+  "dpt": null,
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": true,
+      "labels": [
+        {
+          "id": "car-1",
+          "class": "stock",
+          "p0": {
+            "x": 10,
+            "y": 20
+          },
+          "p1": {
+            "x": 110,
+            "y": 25
+          },
+          "provenance": "human"
+        }
+      ],
+      "checked": []
+    },
+    {
+      "filename": "images/b.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": []
+}

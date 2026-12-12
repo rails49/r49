@@ -2,5 +2,14 @@
   "description": "calibration and tracks absent from the manifest; labeled_complete, labels and checked absent from a label file.",
   "result": "accept",
   "dpt": null,
-  "residual": null
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": []
 }

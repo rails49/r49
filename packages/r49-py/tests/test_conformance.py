@@ -1,7 +1,8 @@
 """Every case in ``conformance/cases/``, run through this package.
 
-Cases assert an outcome (accept or reject, the rule id, DPT, residual and
-image mismatches) and never a message: the id is the contract, the wording is not.
+Cases assert an outcome (accept or reject, the rule id, DPT, residual, image
+mismatches, and for an archive the images and sensors read) and never a
+message: the id is the contract, the wording is not.
 A case whose input is ``track.json`` asserts points on the curve between nodes
 and the nearest point on a track instead.
 Every archive case is read from its folder, ``archive.r49``, but for one that
@@ -34,6 +35,9 @@ class Outcome:
     dpt: float | None = None
     residual: float | None = None
     image_mismatches: tuple[r49.ImageMismatch, ...] = ()
+    read: dict[str, list[dict[str, Any]]] | None = None
+    """The images and sensors read, as their files hold them; None for a bare
+    manifest, which holds neither."""
 
 
 def judge(case: Path) -> Outcome:
@@ -67,7 +71,16 @@ def judge_archive(source: str | os.PathLike[str]) -> Outcome:
         dpt=result.dpt,
         residual=result.residual,
         image_mismatches=tuple(loaded.image_mismatches()),
+        read={
+            "images": [as_file(image) for image in loaded.images],
+            "sensors": [as_file(sensor) for sensor in loaded.sensors],
+        },
     )
+
+
+def as_file(model: r49.Image | r49.Sensor) -> dict[str, Any]:
+    """A model as its file holds it, an absent optional key left out."""
+    return model.model_dump(mode="json", by_alias=True, exclude_none=True)
 
 
 def disagreements(expected: dict[str, Any], outcome: Outcome) -> list[str]:
@@ -97,6 +110,14 @@ def disagreements(expected: dict[str, Any], outcome: Outcome) -> list[str]:
     got = sorted((m.rule, m.filename) for m in outcome.image_mismatches)
     if want != got:
         found.append(f"expected image mismatches {want}, got {got}")
+
+    # An accepted archive's expected.json must hold what was read.
+    if outcome.read is not None:
+        for key, read in outcome.read.items():
+            if key not in expected:
+                found.append(f"an accepted archive's expected.json needs {key}")
+            elif expected[key] != read:
+                found.append(f"expected {key} {expected[key]}, got {read}")
     return found
 
 

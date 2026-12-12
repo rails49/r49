@@ -2,5 +2,48 @@
   "description": "Label ids are unique within one image, not across images.",
   "result": "accept",
   "dpt": null,
-  "residual": null
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [
+        {
+          "id": "x",
+          "class": "stock",
+          "p0": {
+            "x": 10,
+            "y": 20
+          },
+          "p1": {
+            "x": 110,
+            "y": 25
+          },
+          "provenance": "human"
+        }
+      ],
+      "checked": []
+    },
+    {
+      "filename": "images/b.jpg",
+      "labeled_complete": false,
+      "labels": [
+        {
+          "id": "x",
+          "class": "stock",
+          "p0": {
+            "x": 10,
+            "y": 20
+          },
+          "p1": {
+            "x": 110,
+            "y": 25
+          },
+          "provenance": "human"
+        }
+      ],
+      "checked": []
+    }
+  ],
+  "sensors": []
 }

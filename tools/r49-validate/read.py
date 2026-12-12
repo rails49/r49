@@ -17,6 +17,11 @@ from typing import Any
 import r49
 
 
+def read(model: r49.Image | r49.Sensor) -> dict[str, Any]:
+    """A model as its file holds it, an absent optional key left out."""
+    return model.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+
 def outcome(path: str) -> dict[str, Any]:
     try:
         archive = r49.load(path)
@@ -28,6 +33,8 @@ def outcome(path: str) -> dict[str, Any]:
             "dpt": None,
             "residual": None,
             "imageMismatches": [],
+            "images": [],
+            "sensors": [],
         }
     result = r49.calibration_fit(archive.manifest)
     return {
@@ -39,6 +46,8 @@ def outcome(path: str) -> dict[str, Any]:
         "imageMismatches": [
             {"rule": m.rule, "filename": m.filename} for m in archive.image_mismatches()
         ],
+        "images": [read(image) for image in archive.images],
+        "sensors": [read(sensor) for sensor in archive.sensors],
     }
 
 

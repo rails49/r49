@@ -3,5 +3,35 @@
   "result": "accept",
   "dpt": 164.9425287356322,
   "residual": null,
-  "tolerance": 1e-09
+  "tolerance": 1e-09,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": true,
+      "labels": [
+        {
+          "id": "car-1",
+          "class": "stock",
+          "p0": {
+            "x": 10,
+            "y": 20
+          },
+          "p1": {
+            "x": 110,
+            "y": 25
+          },
+          "provenance": "human"
+        }
+      ],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "s1",
+      "x": 1,
+      "y": 2,
+      "name": "siding 3"
+    }
+  ]
 }
