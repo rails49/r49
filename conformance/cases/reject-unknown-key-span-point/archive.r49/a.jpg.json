@@ -1,0 +1,18 @@
+{
+  "labels": [
+    {
+      "id": "car-1",
+      "class": "stock",
+      "p0": {
+        "x": 1,
+        "y": 2,
+        "z": 3
+      },
+      "p1": {
+        "x": 110,
+        "y": 25
+      },
+      "provenance": "human"
+    }
+  ]
+}

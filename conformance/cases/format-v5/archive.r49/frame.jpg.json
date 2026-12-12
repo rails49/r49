@@ -1,0 +1,32 @@
+{
+  "labeled_complete": true,
+  "labels": [
+    {
+      "id": "label-human-1",
+      "class": "stock.freight",
+      "p0": {
+        "x": 200,
+        "y": 600
+      },
+      "p1": {
+        "x": 460,
+        "y": 612
+      },
+      "provenance": "human"
+    },
+    {
+      "id": "label-corrected-1",
+      "class": "stock.loco.steam",
+      "p0": {
+        "x": 500,
+        "y": 615
+      },
+      "p1": {
+        "x": 760,
+        "y": 630
+      },
+      "provenance": "corrected",
+      "proposed_by": "fixture-model-v1"
+    }
+  ]
+}

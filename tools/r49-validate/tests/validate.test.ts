@@ -3,7 +3,7 @@ import { expect } from '../../../scripts/test/expect.ts';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { R49Archive, memoryFiles, type ManifestData } from '@rails49/r49';
+import { R49Archive, memoryFiles, type Image, type ManifestData } from '@rails49/r49';
 import { folderFiles } from '@rails49/r49/folder';
 import { RECOMMENDED_DPT } from '../src/guidance.ts';
 import { readContents, validate, type ArchiveInput, type Contents } from '../src/validate.ts';
@@ -30,7 +30,6 @@ const CALIBRATED = [
 interface Build {
   id?: string;
   calibration?: typeof CALIBRATED | [];
-  sensors?: { id: string; x: number; y: number }[];
   /** The layout's tracks; left out of the manifest when not given. */
   tracks?: unknown[];
   labels?: Record<string, unknown>[];
@@ -40,7 +39,10 @@ interface Build {
   images?: number;
   /** The bytes of each image, in order; their count overrides `images`. */
   photos?: Uint8Array[];
-  /** The filename of each image, in order, in place of `img_<i>.jpg`. */
+  /**
+   * The name of each image, in order, in place of `img_<i>.jpg`. The first is
+   * the reference image, at the root; the others are under `images/`.
+   */
   filenames?: string[];
   extraEntry?: string;
   missingImage?: boolean;
@@ -52,36 +54,39 @@ async function folderMap(opts: Build = {}): Promise<Map<string, Uint8Array>> {
   const archive = new R49Archive(memoryFiles(files));
   const count = opts.photos?.length ?? opts.images ?? 1;
   const photos = opts.photos ?? Array.from({ length: count }, aPhoto);
-  const filename = (i: number) => opts.filenames?.[i] ?? `img_${i}.jpg`;
-  const images = Array.from({ length: count }, (_, i) => ({
-    filename: filename(i),
-    labeled_complete: opts.complete ?? true,
-    labels: i === 0 ? (opts.labels ?? []) : [],
-    ...(i === 0 && opts.checked && { checked: opts.checked }),
-  }));
+  const name = (i: number) => opts.filenames?.[i] ?? `img_${i}.jpg`;
+  const filename = (i: number) => (i === 0 ? name(0) : `images/${name(i)}`);
 
   // Typed `unknown` on the way in: several tests build labels the schema
   // rejects, which is the point, and a cast from a well-typed literal would
   // not compile.
   const manifest: unknown = {
-    version: 4,
+    version: 5,
     id: opts.id ?? 'aBcDeFgHiJk',
     layout: {
       scale: 'HO',
       calibration: { points: opts.calibration ?? CALIBRATED },
-      sensors: opts.sensors ?? [],
       ...(opts.tracks && { tracks: opts.tracks }),
     },
     camera: { resolution: { width: 1920, height: 1080 } },
-    images,
+    reference: name(0),
   };
   archive.setManifest(manifest as ManifestData);
 
-  if (!opts.missingImage) {
-    for (let i = 0; i < count; i++) await archive.addImage(filename(i), photos[i]);
-  }
+  for (let i = 0; i < count; i++) await archive.addImage(filename(i), photos[i]);
+  archive.getImages().forEach(image => {
+    image.labeled_complete = opts.complete ?? true;
+    if (image.filename === name(0)) {
+      image.labels = (opts.labels ?? []) as Image['labels'];
+      if (opts.checked) image.checked = opts.checked;
+    }
+  });
   await archive.save();
-  // Written beside the archive, so that no manifest entry names it.
+  if (opts.missingImage) {
+    files.delete(name(0));
+    files.delete(`${name(0)}.json`);
+  }
+  // Written beside the archive, so that it is no part of it.
   if (opts.extraEntry) files.set(opts.extraEntry, A_JPEG);
   return files;
 }
@@ -98,7 +103,7 @@ async function folder(path: string, opts: Build = {}): Promise<ArchiveInput> {
 const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
 /**
- * An archive that is valid v4 but for its missing `id`, written by hand:
+ * An archive that is valid v5 but for its missing `id`, written by hand:
  * `R49Archive` refuses to hold a manifest without one.
  */
 function idlessArchive(): Map<string, Uint8Array> {
@@ -106,13 +111,14 @@ function idlessArchive(): Map<string, Uint8Array> {
     [
       'manifest.json',
       json({
-        version: 4,
-        layout: { scale: 'HO', calibration: { points: CALIBRATED }, sensors: [] },
+        version: 5,
+        layout: { scale: 'HO', calibration: { points: CALIBRATED } },
         camera: { resolution: { width: 1920, height: 1080 } },
-        images: [{ filename: 'img_0.jpg', labeled_complete: true, labels: [] }],
+        reference: 'img_0.jpg',
       }),
     ],
     ['img_0.jpg', A_JPEG],
+    ['img_0.jpg.json', json({ labeled_complete: true })],
   ]);
 }
 
@@ -166,19 +172,19 @@ describe('validate', () => {
       }
     });
 
-    it('reports a manifest that is not v4 under manifest/version', async () => {
+    it('reports a manifest that is not v5 under manifest/version', async () => {
       const result = await reportFor(at('archives/alice/west-yard.r49', new Map([['manifest.json', json({ version: 3 })]])));
       expect(codes(result.errors)).toEqual(['manifest/version']);
     });
 
-    it('blocks a manifest naming an image the archive does not carry', async () => {
+    it('blocks a manifest naming a reference image the archive does not carry', async () => {
       const result = await reportFor(
         await folder('archives/alice/west-yard.r49', { missingImage: true })
       );
       expect(codes(result.errors)).toEqual(['images/missing']);
     });
 
-    it('blocks an image nobody references', async () => {
+    it('blocks a file that is no part of the archive', async () => {
       const result = await reportFor(
         await folder('archives/alice/west-yard.r49', { extraEntry: 'stray.jpg' })
       );
@@ -419,29 +425,29 @@ describe('validate', () => {
       expect(result.change).toEqual({
         kind: 'update',
         from: 'archives/alice/west-yard.r49',
-        added: ['f.jpg'],
+        added: ['images/f.jpg'],
         removed: 1,
         renamed: 1,
         replaced: 1,
-        relabeled: ['a.jpg', 'e.jpg'],
+        relabeled: ['a.jpg', 'images/e.jpg'],
         completed: 2,
         uncompleted: 0,
         layout: true,
       });
       expect(codes(result.warnings)).toEqual(['images/removed', 'images/renamed', 'images/replaced']);
       expect(result.warnings[0].message).toContain('d.jpg');
-      expect(result.warnings[1].message).toContain('b.jpg → e.jpg');
+      expect(result.warnings[1].message).toContain('images/b.jpg → images/e.jpg');
       expect(result.warnings[2].message).toContain('c.jpg');
       expect(result.errors).toEqual([]);
     });
 
-    it('calls an added sensor a layout change', async () => {
+    it('calls an added track a layout change', async () => {
       const shot = aPhoto();
       const report = await validate(
         [
           await folder('archives/alice/west-yard.r49', {
             photos: [shot],
-            sensors: [{ id: 's1', x: 10, y: 20 }],
+            tracks: [{ nodes: [{ x: 0, y: 0, heading: 0 }, { x: 100, y: 0, heading: 0 }] }],
           }),
         ],
         { author: 'alice', base: [await contents('archives/alice/west-yard.r49', { photos: [shot] })] }
@@ -648,7 +654,7 @@ describe('validate', () => {
       });
       expect(codes(result.warnings)).toEqual(['images/removed', 'images/renamed', 'images/replaced']);
       expect(result.warnings[0].message).toContain('d.jpg');
-      expect(result.warnings[1].message).toContain('b.jpg → e.jpg');
+      expect(result.warnings[1].message).toContain('images/b.jpg → images/e.jpg');
       expect(result.warnings[2].message).toContain('c.jpg');
     });
 

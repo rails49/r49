@@ -1,7 +1,9 @@
 # rails49-r49
 
-Reads `.r49` railroad layout archives in Python: a folder holding a
-`manifest.json` plus the layout photographs it describes, one file at a time. The format is defined in
+Reads `.r49` railroad layout archives, format version 5, in Python: a folder
+holding `manifest.json` with the layout, the reference image, `sensors.json` if
+there are sensors, and the other photographs under `images/`, each with its
+label file, read one file at a time. The format is defined in
 [FORMAT.md](https://github.com/rails49/r49/blob/main/FORMAT.md); this package is a
 reader of it, and agrees with the TypeScript package
 [`@rails49/r49`](https://github.com/rails49/r49/tree/main/packages/r49) on every
@@ -35,8 +37,11 @@ print(result.dpt, result.residual)        # None where the fit cannot answer
 for left_out in result.left_out:
     print(left_out.index, left_out.reason)
 
-jpeg = archive.image(manifest.images[0].filename)
-for mismatch in archive.image_mismatches():   # empty when the images match
+for image in archive.images:              # in order of path, the reference image among them
+    print(image.filename, image.labeled_complete, len(image.labels))
+jpeg = archive.image(manifest.reference)
+print(archive.sensors)                    # [] with no sensors.json
+for mismatch in archive.image_mismatches():   # empty when every file belongs
     print(mismatch.rule, mismatch.filename)
 
 r49.is_known_class("stock.loco.steam")    # True
@@ -44,19 +49,20 @@ r49.is_known_class("stock.loco.steam")    # True
 
 A refusal is an `r49.R49Error` whose `rule` is the format rule id broken, such
 as `manifest/unknown-key`. The id is the contract; the message is not. An
-archive whose images and manifest disagree still loads; `image_mismatches()`
-lists each disagreement under `images/missing` or `images/orphan`.
-`r49.parse_manifest` reads a bare `manifest.json`, which is exempt from
-`archive/no-manifest` and the image rules.
+archive with no reference image, or with a file that is no part of it, still
+loads; `image_mismatches()` lists each under `images/missing` or
+`images/orphan`. `r49.parse_manifest` reads a bare `manifest.json`, which is
+exempt from `archive/no-manifest` and the image rules; `r49.parse_label_file`
+and `r49.parse_sensors_file` read the other two kinds of file.
 
-`load` reads the manifest and no image, and the archive keeps no file open, so
+`load` reads the manifest, the sensors file and every label file, and no image, and the archive keeps no file open, so
 there is nothing to close. `image` returns bytes, or `None` when the file is
 absent, its name would leave the archive, or it has a path segment that starts
 with a dot, which a folder ignores. A path that is a file, not a folder, is
 refused as `archive/no-manifest`. A path that does not exist raises
 `FileNotFoundError`, which is no verdict on an archive.
 
-A car label's `class` is `class_` in Python; the manifest key stays `class`.
+A car label's `class` is `class_` in Python; the key in the label file stays `class`.
 
 ## Placements
 
@@ -66,7 +72,10 @@ and held-out images keeps each placement on one side, so that no held-out image
 has a twin in training.
 
 ```python
-fitted = [(m.id, m, r49.calibration_fit(m).dpt) for m in manifests]   # each DPT not None
+fitted = [
+    (a.manifest.id, a.manifest, a.images, r49.calibration_fit(a.manifest).dpt)
+    for a in archives                      # each DPT not None
+]
 groups = r49.placements(fitted)            # {(archive, filename): placement id}
 ```
 

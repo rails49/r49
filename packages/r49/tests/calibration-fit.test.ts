@@ -16,10 +16,10 @@ const cal = (px: [number, number], world: [number, number, number?]) => ({
 
 function manifest(calibration: Record<string, unknown>): ManifestData {
   return {
-    version: 4,
-    layout: { name: 'Test Layout', scale: 'HO', calibration, sensors: [] },
+    version: 5,
+    layout: { name: 'Test Layout', scale: 'HO', calibration },
     camera: { resolution: { width: 1920, height: 1080 } },
-    images: [],
+    reference: 'a.jpg',
   } as unknown as ManifestData;
 }
 

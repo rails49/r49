@@ -1,0 +1,5 @@
+{
+  "description": "A label file that does not parse.",
+  "result": "reject",
+  "rule": "manifest/not-json"
+}

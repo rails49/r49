@@ -6,10 +6,10 @@ import type { ManifestData } from '@rails49/r49';
 /** A manifest carrying only what these two functions read. */
 function manifest(calibration: Record<string, unknown>): ManifestData {
   return {
-    version: 4,
-    layout: { name: 'Test', scale: 'HO', calibration, sensors: [] },
+    version: 5,
+    layout: { name: 'Test', scale: 'HO', calibration },
     camera: { resolution: { width: 1920, height: 1080 } },
-    images: [],
+    reference: 'a.jpg',
   } as unknown as ManifestData;
 }
 

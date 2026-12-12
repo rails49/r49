@@ -1,5 +1,5 @@
 {
-  "description": "manifest.json holds an array, which has no version 4.",
+  "description": "manifest.json holds an array, which has no version 5.",
   "result": "reject",
   "rule": "manifest/version"
 }

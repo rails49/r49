@@ -264,11 +264,10 @@ function residualOf(pairs: readonly CalibrationPair[], scale: number | null): nu
 }
 
 /**
- * The manifest version this package reads and writes. There is no v3 code here
- * and no compatibility shim: loading anything else fails on the version number
- * alone. The existing archives were converted once, by a throwaway script.
+ * The manifest version this package reads and writes. Loading anything else
+ * fails on the version number alone, and no code here converts an older one.
  */
-export const MANIFEST_VERSION = 4;
+export const MANIFEST_VERSION = 5;
 
 const ScaleSchema = z.enum(SCALES);
 
@@ -468,12 +467,18 @@ export function staysInArchive(filename: string): boolean {
   return !filename.split('/').some(segment => segment === '' || segment === '.' || segment === '..');
 }
 
-const ImageSchema = z
+/**
+ * Whether `name` is one the manifest's `reference` may hold: a file at the
+ * archive's root, so one segment that is not empty, `.` or `..`, and not a
+ * name ending in `.json`, which is a label file's.
+ */
+export function isReferenceName(name: string): boolean {
+  return staysInArchive(name) && !name.includes('/') && !name.endsWith('.json');
+}
+
+// An image's label file, `<image filename>.json` beside the image.
+const LabelFileSchema = z
   .object({
-    filename: z.string().refine(staysInArchive, {
-      message: 'filename is absolute or has an empty, . or .. segment: it must stay inside the archive',
-      params: { rule: 'manifest/filename' satisfies FormatRule },
-    }),
     /**
      * A human asserts that no car in this image is unlabeled. Defaults to
      * `false` unconditionally — that is a claim no default and no conversion can
@@ -484,9 +489,17 @@ const ImageSchema = z
     labels: z.array(CarLabelSchema).refine(labelIds.check, labelIds.options).default([]),
     /**
      * Checked points: where a person asserted, after a model disagreed, that
-     * the labels are right. Undefined when the archive has none.
+     * the labels are right. Undefined when the file has none.
      */
     checked: z.array(PointSchema).optional(),
+  })
+  .strict();
+
+// The sensors file, `sensors.json` at the archive's root.
+const SensorsFileSchema = z
+  .object({
+    /** Per **layout**, not per image: placing one answers for every frame. */
+    sensors: z.array(SensorSchema).refine(sensorIds.check, sensorIds.options),
   })
   .strict();
 
@@ -504,8 +517,6 @@ const LayoutSchema = z
      */
     scale: ScaleSchema,
     calibration: CalibrationSchema,
-    /** Per **layout**, not per image: placing one answers for every frame. */
-    sensors: z.array(SensorSchema).refine(sensorIds.check, sensorIds.options).default([]),
     /** Undefined when the archive has none, which FORMAT.md reads as []. */
     tracks: z.array(TrackSchema).optional(),
   })
@@ -528,16 +539,21 @@ export const ManifestDataSchema = z
   .object({
     version: z.literal(MANIFEST_VERSION),
     /**
-     * Identity of the archive itself, stable across every save. Required: a
-     * manifest without one is refused as `manifest/schema`.
+     * Names one reference image, calibration, set of tracks, scale and
+     * resolution. Required: a manifest without one is refused as
+     * `manifest/schema`.
      *
-     * It is identity, not an address: the path a file sits at, and its name,
+     * It is identity, not an address: the path a folder sits at, and its name,
      * may both change without making it a different archive.
      */
     id: z.string().min(1),
     layout: LayoutSchema,
     camera: CameraSchema,
-    images: z.array(ImageSchema).default([]),
+    /** The reference image's filename, at the archive's root. */
+    reference: z.string().refine(isReferenceName, {
+      message: 'reference is not one filename at the archive\'s root, or ends in .json',
+      params: { rule: 'manifest/filename' satisfies FormatRule },
+    }),
   })
   .strict();
 
@@ -569,7 +585,30 @@ export const ManifestDataSchema = z
  *         issue broke, with zod's message.
  */
 export function parseManifest(data: unknown): ManifestData {
-  const result = ManifestDataSchema.safeParse(data);
+  return parseAs(ManifestDataSchema, data, 'manifest.json');
+}
+
+/**
+ * Validate an image's label file, as {@link parseManifest} does a manifest.
+ *
+ * @param name The label file's path, for the message.
+ * @throws As {@link parseManifest}, but never for `manifest/version`.
+ */
+export function parseLabelFile(data: unknown, name: string): LabelFile {
+  return parseAs(LabelFileSchema, data, name);
+}
+
+/**
+ * Validate `sensors.json`, as {@link parseManifest} does a manifest.
+ *
+ * @throws As {@link parseManifest}, but never for `manifest/version`.
+ */
+export function parseSensorsFile(data: unknown): SensorsFile {
+  return parseAs(SensorsFileSchema, data, 'sensors.json');
+}
+
+function parseAs<T extends z.ZodTypeAny>(schema: T, data: unknown, name: string): z.infer<T> {
+  const result = schema.safeParse(data);
   if (result.success) return result.data;
 
   const unknown = unknownKeyPaths(result.error);
@@ -581,7 +620,7 @@ export function parseManifest(data: unknown): ManifestData {
     'manifest/unknown-key',
     `This archive uses ${unknown.length === 1 ? 'a field' : 'fields'} this version of ` +
       `@rails49/r49 does not know (${names}). It may have been written for a newer version ` +
-      `of the .r49 format, which a newer version of @rails49/r49 can read. If manifest.json ` +
+      `of the .r49 format, which a newer version of @rails49/r49 can read. If ${name} ` +
       `was edited by hand, check the key ${unknown.length === 1 ? 'name' : 'names'}.`,
   );
 }
@@ -617,11 +656,11 @@ function ruleOf(err: z.ZodError): FormatRule {
 }
 
 /**
- * Rejects a non-v4 manifest with a message that names the version, before the
- * schema gets a chance to report it as one issue among many.
+ * Rejects a manifest of any other version with a message that names the
+ * version, before the schema gets a chance to report it as one issue among many.
  *
  * @throws An {@link R49Error} naming `manifest/version` if `data` is not an
- *         object, or its `version` is not 4.
+ *         object, or its `version` is not 5.
  */
 export function assertManifestVersion(data: unknown): void {
   const version = (data as { version?: unknown } | null)?.version;
@@ -630,9 +669,7 @@ export function assertManifestVersion(data: unknown): void {
   throw new R49Error(
     'manifest/version',
     `Unsupported manifest version ${JSON.stringify(version)}: this build reads version ` +
-      `${MANIFEST_VERSION} only. There is no v3 compatibility path — v4 replaced point ` +
-      `markers with cars and sensors, and no automated migration is possible because a ` +
-      `point carries neither extent nor orientation.`
+      `${MANIFEST_VERSION} only, and converts no older version.`
   );
 }
 
@@ -646,7 +683,10 @@ export type Click = z.infer<typeof ClickSchema>;
 export type Track = z.infer<typeof TrackSchema>;
 export type CarLabel = z.infer<typeof CarLabelSchema>;
 export type Provenance = CarLabel['provenance'];
-export type Image = z.infer<typeof ImageSchema>;
+export type LabelFile = z.infer<typeof LabelFileSchema>;
+/** One image of an archive: its path from the archive's root, and its label file's content. */
+export type Image = LabelFile & { readonly filename: string };
+export type SensorsFile = z.infer<typeof SensorsFileSchema>;
 export type Layout = z.infer<typeof LayoutSchema>;
 export type Camera = z.infer<typeof CameraSchema>;
 export type ManifestData = z.infer<typeof ManifestDataSchema>;

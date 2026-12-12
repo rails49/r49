@@ -1,5 +1,6 @@
-"""Loading a ``.r49`` archive: a folder holding ``manifest.json`` and the images it
-names, read one file at a time."""
+"""Loading a ``.r49`` archive: a folder holding ``manifest.json``, the reference
+image, ``sensors.json`` if the archive has sensors, and the other images under
+``images/``, each image with its label file if it has one."""
 
 from __future__ import annotations
 
@@ -7,9 +8,27 @@ import os
 from pathlib import Path
 
 from .errors import ImageMismatch, R49Error
-from .manifest import Manifest, parse_manifest, stays_in_archive
+from .manifest import (
+    Image,
+    Manifest,
+    Sensor,
+    parse_label_file,
+    parse_manifest,
+    parse_sensors_file,
+    stays_in_archive,
+)
 
 MANIFEST_FILE = "manifest.json"
+SENSORS_FILE = "sensors.json"
+IMAGES_FOLDER = "images/"
+
+
+def _is_image(name: str, manifest: Manifest) -> bool:
+    """Whether ``name`` is an image: the reference image, or a file under
+    ``images/`` whose name does not end in ``.json``."""
+    return name == manifest.reference or (
+        name.startswith(IMAGES_FOLDER) and not name.endswith(".json")
+    )
 
 
 def _is_dot_path(name: str) -> bool:
@@ -47,14 +66,29 @@ class R49Archive:
     """A loaded archive, read-only. Get one from :func:`load`. It keeps no file
     open between reads, so there is nothing to close."""
 
-    def __init__(self, manifest: Manifest, files: _Folder) -> None:
+    def __init__(
+        self, manifest: Manifest, sensors: list[Sensor], images: list[Image], files: _Folder
+    ) -> None:
         self._manifest = manifest
+        self._sensors = sensors
+        self._images = images
         self._files = files
 
     @property
     def manifest(self) -> Manifest:
         """The validated manifest."""
         return self._manifest
+
+    @property
+    def sensors(self) -> list[Sensor]:
+        """The layout's sensors, from ``sensors.json``; empty when there is none."""
+        return self._sensors
+
+    @property
+    def images(self) -> list[Image]:
+        """Every image, in order of path, each with its labels. An image with no
+        label file reads as no labels and not labeled complete."""
+        return self._images
 
     def entries(self) -> list[str]:
         """Every file in the archive, ``manifest.json`` included, sorted, leaving
@@ -70,30 +104,33 @@ class R49Archive:
         return self._files.read(filename) if stays_in_archive(filename) else None
 
     def image_mismatches(self) -> list[ImageMismatch]:
-        """Every way the manifest and the archive disagree about which images it
-        holds: ``images/missing`` for each image entry whose file the archive
-        lacks, in manifest order, then ``images/orphan`` for each file other
-        than ``manifest.json`` that no image names, in the order of
-        :meth:`entries`. Empty for an archive that follows both rules.
+        """Every way the manifest and the files disagree about which images the
+        archive holds: ``images/missing`` for a reference image with no file,
+        then ``images/orphan`` for each file that is none of ``manifest.json``,
+        ``sensors.json``, an image and the label file of an image held, in the
+        order of :meth:`entries`. Empty for an archive that follows both rules.
 
         Reported, not raised: :func:`load` accepts an archive with either."""
         present = self._files.names()
-        named = [image.filename for image in self._manifest.images]
-        held, referenced = set(present), set(named)
-        missing = [ImageMismatch("images/missing", name) for name in named if name not in held]
-        orphan = [
-            ImageMismatch("images/orphan", path)
-            for path in present
-            if path != MANIFEST_FILE and path not in referenced
-        ]
+        held = set(present)
+        reference = self._manifest.reference
+        missing = [] if reference in held else [ImageMismatch("images/missing", reference)]
+
+        def belongs(name: str) -> bool:
+            if name in (MANIFEST_FILE, SENSORS_FILE) or _is_image(name, self._manifest):
+                return True
+            image = name.removesuffix(".json")
+            return image != name and _is_image(image, self._manifest) and image in held
+
+        orphan = [ImageMismatch("images/orphan", path) for path in present if not belongs(path)]
         return missing + orphan
 
 
 def load(source: str | os.PathLike[str]) -> R49Archive:
     """Load an archive from a folder's path, applying every format rule but the
     two image rules, which :meth:`R49Archive.image_mismatches` reports. Reads the
-    manifest and no image. A path that is a file, not a folder, has no
-    ``manifest.json`` at its root.
+    manifest, ``sensors.json`` and every image's label file, and no image. A
+    path that is a file, not a folder, has no ``manifest.json`` at its root.
 
     :raises R49Error: naming the format rule the archive breaks.
     :raises OSError: if a path cannot be read, or does not exist; that is no
@@ -102,7 +139,25 @@ def load(source: str | os.PathLike[str]) -> R49Archive:
     root = Path(source)
     root.stat()
     files = _Folder(root)
-    manifest = files.read(MANIFEST_FILE)
-    if manifest is None:
+    data = files.read(MANIFEST_FILE)
+    if data is None:
         raise R49Error("archive/no-manifest", "manifest.json not found in archive")
-    return R49Archive(parse_manifest(manifest), files)
+    manifest = parse_manifest(data)
+    names = files.names()
+    sensors_data = files.read(SENSORS_FILE)
+    sensors = [] if sensors_data is None else parse_sensors_file(sensors_data).sensors
+    images: list[Image] = []
+    for name in names:
+        if not _is_image(name, manifest):
+            continue
+        label_data = files.read(f"{name}.json")
+        label = parse_label_file(b"{}" if label_data is None else label_data, f"{name}.json")
+        images.append(
+            Image(
+                filename=name,
+                labeled_complete=label.labeled_complete,
+                labels=label.labels,
+                checked=label.checked,
+            )
+        )
+    return R49Archive(manifest, sensors, images, files)

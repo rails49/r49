@@ -1,13 +1,12 @@
 {
-  "version": 4,
+  "version": 5,
   "id": "aBcDeFgHiJk",
   "layout": {
     "name": "Test Layout",
     "scale": "HO",
     "calibration": {
       "points": []
-    },
-    "sensors": []
+    }
   },
-  "images": []
+  "reference": "frame.jpg"
 }

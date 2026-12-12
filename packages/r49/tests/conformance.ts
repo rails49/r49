@@ -124,27 +124,27 @@ export async function judgeArchive(files: ArchiveFiles): Promise<Outcome> {
 
 /**
  * This package parses manifests only inside an archive, so a bare manifest is
- * held in memory as `manifest.json` beside a placeholder for every image it
- * names — which keeps `images/missing` and `images/orphan`, the rules a bare
- * manifest is exempt from, out of the verdict. The names are read leniently:
- * if the bytes are not JSON there are no placeholders, and the package refuses
- * the manifest before it looks at images.
+ * held in memory as `manifest.json` beside a placeholder for the reference
+ * image it names — which keeps `images/missing`, a rule a bare manifest is
+ * exempt from, out of the verdict. The name is read leniently: if the bytes
+ * are not JSON there is no placeholder, and the package refuses the manifest
+ * before it looks at images.
  */
 function wrapManifest(bytes: Uint8Array): ArchiveFiles {
   const files = new Map([['manifest.json', bytes]]);
-  for (const filename of namedImages(bytes)) {
-    if (filename !== 'manifest.json') files.set(filename, new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+  const reference = namedReference(bytes);
+  if (reference !== null && reference !== 'manifest.json') {
+    files.set(reference, new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
   }
   return memoryFiles(files);
 }
 
-function namedImages(bytes: Uint8Array): string[] {
+function namedReference(bytes: Uint8Array): string | null {
   try {
-    const images = JSON.parse(new TextDecoder().decode(bytes))?.images;
-    if (!Array.isArray(images)) return [];
-    return images.map(image => image?.filename).filter((f): f is string => typeof f === 'string' && f !== '');
+    const reference = JSON.parse(new TextDecoder().decode(bytes))?.reference;
+    return typeof reference === 'string' && reference !== '' ? reference : null;
   } catch {
-    return [];
+    return null;
   }
 }
 

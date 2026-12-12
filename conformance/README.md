@@ -17,8 +17,8 @@ Each directory under `cases/` is one case. It holds exactly one input:
 * `manifest.json`: a bare manifest, to be parsed on its own. FORMAT.md exempts
   a bare manifest from `archive/no-manifest`, `images/missing` and
   `images/orphan`. A runner whose implementation reads manifests only inside an
-  archive may hold the bytes as `manifest.json` beside a placeholder for every
-  image the manifest names, which is what the TypeScript runner does.
+  archive may hold the bytes as `manifest.json` beside a placeholder for the
+  reference image the manifest names, which is what the TypeScript runner does.
 * `track.json`: tracks, `{ "tracks": [...] }`, each a track as
   [FORMAT.md § Track](../FORMAT.md#track) gives it. The case is about the curve
   between nodes, [FORMAT.md § Node](../FORMAT.md#node), not about accepting or
@@ -95,11 +95,16 @@ height; and the track cases, `curve-*` for points on the curve between nodes
 and `nearest-*` for the nearest point on a track.
 `accept-written-by-typescript` is an archive `@rails49/r49`'s writer wrote,
 with that package's DPT and residual.
-`format-v4` is the frozen archive rails49/occupancy wrote in August 2026; it is
-never regenerated, and its [README](cases/format-v4/README.md) says why.
+`format-v5` is a frozen archive; it is never regenerated, and its
+[README](cases/format-v5/README.md) says why. `reject-version-4-archive` is the
+frozen version 4 archive rails49/occupancy wrote in August 2026, which every
+reader now refuses.
 The archive cases were zips until the zip form was deleted (rails49/r49#104).
 Each readable one was then unpacked into a folder, and the cases about a zip
-itself were removed.
+itself were removed. When version 5 replaced version 4 (rails49/r49#105), each
+case was rewritten in version 5. A case whose manifest held labels or sensors
+became an archive with label files or a sensors file, and the `reject-filename-*`
+cases moved to the manifest's `reference`.
 
 The DPT and residual in the `fit-*` and `height-*` cases were computed from
 FORMAT.md § The calibration fit by an implementation separate from this

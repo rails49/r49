@@ -1,7 +1,9 @@
 # @rails49/r49
 
-Reads and writes `.r49` railroad layout archives — a folder holding a
-`manifest.json` plus the layout photographs it describes. An archive is read one
+Reads and writes `.r49` railroad layout archives, format version 5 — a folder
+holding `manifest.json` with the layout, the reference image, `sensors.json`
+if there are sensors, and the other photographs under `images/`, each with its
+label file. An archive is read one
 file at a time, from anything that lists its files and reads and writes one of
 them. The format is defined
 in [FORMAT.md](https://github.com/rails49/r49/blob/main/FORMAT.md); this package is
@@ -9,9 +11,10 @@ one implementation of it, and the
 [conformance cases](https://github.com/rails49/r49/tree/main/conformance) are how
 it, or any other, shows it agrees.
 
-Manifests are validated against v4 on load, so a successfully loaded archive is
-a well-formed one. A refusal is an `R49Error` whose `rule` names the format rule
-broken. An archive whose images and manifest disagree still loads;
+The manifest, the sensors file and every label file are validated on load, so a
+successfully loaded archive is a well-formed one. A refusal is an `R49Error`
+whose `rule` names the format rule broken. An archive with no reference image,
+or with a file that is no part of it, still loads;
 `imageMismatches()` reports each disagreement under `images/missing` or
 `images/orphan`. Works unchanged in Node and the browser, but for
 `@rails49/r49/folder`, which reads a folder on disk and needs Node.
@@ -56,18 +59,24 @@ console.log(`Layout: ${manifest.layout.name}, scale ${manifest.layout.scale}`);
 // Resolution in dots-per-track, or null if the layout is uncalibrated
 const dpt = getDPT(manifest);
 
+// Every image in order of path, each with its labels
+for (const image of archive.getImages()) console.log(image.filename, image.labels.length);
+
 // Modify, then write back
-manifest.layout.description = 'Updated layout description';
-archive.setManifest(manifest);
-await archive.addImage('new-shot.jpg', fs.readFileSync('new-shot.jpg'));
+archive.getImages()[0].labeled_complete = true;
+archive.getSensors().push({ id: 's1', x: 640, y: 500 });
+await archive.addImage('images/new-shot.jpg', fs.readFileSync('new-shot.jpg'));
 await archive.save();
 ```
 
-The manifest returned by `getManifest()` is live — mutating it changes what
-`save()` writes. `setManifest()` re-validates, so use it when replacing the
-manifest wholesale.
+The manifest from `getManifest()`, the sensors from `getSensors()` and the
+images from `getImages()` are live — mutating them changes what `save()`
+writes. `setManifest()` and `setSensors()` re-validate, so use them when
+replacing either wholesale. An image is the reference image the manifest
+names, or a file under `images/`; `addImage` refuses any other name as
+`images/orphan`.
 
-Only v4 is supported. Earlier archives are not readable.
+Only version 5 is supported. Earlier archives are not readable.
 
 ### Where the files are
 
@@ -87,11 +96,14 @@ leaves it out, `getImage` returns null without reading it, and `addImage`
 throws `images/missing`. Anything `list`, `read`, `write` or `remove` throws is
 passed on, and is no verdict on the archive.
 
-`save()` writes the added images, then the manifest, then the removals, and
-holds no image it has written. FORMAT.md has a writer write the manifest last,
-by rename: `save()` keeps the order, and each `write` must replace its file
-whole, as `folderFiles` does. The next call after a rejected `write` or
-`remove` writes what is still unwritten.
+`save()` writes only the files whose content changed: the added images, then
+each changed label file, then `sensors.json`, then the manifest, then the
+removals. A changed label writes that image's label file and nothing else, and
+a moved sensor writes `sensors.json` and nothing else. It holds no image it has
+written. FORMAT.md has a writer write the manifest last, by rename: `save()`
+keeps the order, and each `write` must replace its file whole, as `folderFiles`
+does. The next call after a rejected `write` or `remove` writes what is still
+unwritten.
 
 ## Licence
 

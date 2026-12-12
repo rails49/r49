@@ -1,5 +1,5 @@
 {
-  "description": "calibration, sensors, images[].labeled_complete and images[].labels all absent.",
+  "description": "calibration and tracks absent from the manifest; labeled_complete, labels and checked absent from a label file.",
   "result": "accept",
   "dpt": null,
   "residual": null

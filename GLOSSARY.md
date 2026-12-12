@@ -11,8 +11,22 @@ A model railroad, seen from one camera position. An archive holds one. See [FORM
 _Avoid_: scene
 
 **Archive**:
-A `.r49` folder holding one layout's images, calibration, sensors and car labels. See [FORMAT § The archive](FORMAT.md#the-archive).
+A `.r49` folder holding one layout's manifest, its sensors file if it has sensors, its reference image and its other images under `images/`, each image with its label file if it has one. See [FORMAT § The archive](FORMAT.md#the-archive).
 _Avoid_: project, dataset
+
+**Manifest**:
+An archive's `manifest.json`: its id, layout, camera and the filename of its reference image. It lists no images. See [FORMAT § The manifest](FORMAT.md#the-manifest).
+
+**Reference image**:
+The image at an archive's root that its layout is drawn on: the calibration points and the tracks are positions in it. The manifest names it. See [FORMAT § Root](FORMAT.md#root).
+_Avoid_: first image
+
+**Label file**:
+An image's `<image filename>.json`, beside the image: its labels, checked points and whether it is labeled complete. An image with no label file has no labels. See [FORMAT § Label file](FORMAT.md#label-file).
+_Avoid_: annotation file, sidecar
+
+**Sensors file**:
+An archive's `sensors.json`, at its root: the layout's sensors. An archive with no sensors has none. See [FORMAT § The sensors file](FORMAT.md#the-sensors-file).
 
 **Dot path**:
 A path with a segment that starts with a dot. An archive ignores it. See [FORMAT § The archive](FORMAT.md#the-archive).
@@ -46,7 +60,7 @@ A condition one reader places on the archives it uses, such as a minimum DPT. Se
 The DPT the corpus asks contributors to reach. See [FORMAT § The recommended DPT](FORMAT.md#the-recommended-dpt).
 
 **Image**:
-One photograph of the layout in an archive. See [FORMAT § Image](FORMAT.md#image).
+One photograph of the layout in an archive: the reference image, or a file under `images/`. See [FORMAT § The archive](FORMAT.md#the-archive).
 _Avoid_: frame (for a stored image; a frame is one picture from the live camera)
 
 **Duplicate image**:
@@ -58,7 +72,7 @@ Where the cars stand in an image. Images with the same placement differ only in 
 _Avoid_: scene, configuration
 
 **Sensor**:
-A point on the layout where occupancy must be reported. See [FORMAT § Sensor](FORMAT.md#sensor).
+A point on the layout where occupancy must be reported, kept in the sensors file. See [FORMAT § The sensors file](FORMAT.md#the-sensors-file).
 _Avoid_: detector, block, marker
 
 **Scale**:
@@ -140,7 +154,7 @@ _Avoid_: taxonomy, label set
 How a car label came to exist: `human`, `proposed` (a model's, accepted as is) or `corrected` (a model's, then edited). See [FORMAT § Car label](FORMAT.md#car-label).
 
 **Checked point**:
-A point in an image where a person has asserted, after a model disagreed, that the labels are right. See [FORMAT § Image](FORMAT.md#image).
+A point in an image where a person has asserted, after a model disagreed, that the labels are right. See [FORMAT § Label file](FORMAT.md#label-file).
 
 **Labeled complete**:
-A person's assertion that no car in an image is unlabeled. See [FORMAT § Image](FORMAT.md#image).
+A person's assertion that no car in an image is unlabeled. See [FORMAT § Label file](FORMAT.md#label-file).

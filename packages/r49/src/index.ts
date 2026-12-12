@@ -7,13 +7,13 @@
 // re-export statements.
 
 //── Archive I/O ──────────────────────────────────────────────────────────────
-// Read and write .r49 layout archives (manifest.json + images) through
-// anything that lists an archive's files and reads and writes one of them.
-// memoryFiles holds them in a map; `@rails49/r49/folder` exports folderFiles,
-// a folder on disk, for Node.
-// Manifests are validated against the v4 schema on load; invalid input throws
-// an R49Error naming the rule it broke.
-// There is no v3 path: loading anything else fails on the version number.
+// Read and write .r49 layout archives (manifest.json, sensors.json, the
+// images and their label files) through anything that lists an archive's
+// files and reads and writes one of them. memoryFiles holds them in a map;
+// `@rails49/r49/folder` exports folderFiles, a folder on disk, for Node.
+// Every JSON file is validated against the v5 schema on load; invalid input
+// throws an R49Error naming the rule it broke.
+// There is no path for an older version: loading one fails on the version number.
 export { R49Archive, memoryFiles, type ArchiveFiles } from './archive.ts';
 
 //── Rules ────────────────────────────────────────────────────────────────────
@@ -34,8 +34,10 @@ export {
   type ImageMismatch,
 } from './rules.ts';
 
-//── Manifest types (v4) ──────────────────────────────────────────────────────
-// The shape of a parsed manifest, as returned by R49Archive.getManifest().
+//── Archive types (v5) ────────────────────────────────────────────────────────
+// The shape of a parsed manifest, as returned by R49Archive.getManifest(), of
+// an image with its label file's content, as getImages() returns them, and of a
+// sensor, as getSensors() returns them.
 //
 // Three geometries, differing in scope and in whether a model ever sees them:
 // a CarLabel is the two ends of a car's visible part along its centerline,
@@ -47,6 +49,7 @@ export type {
   Layout,
   Camera,
   Image,
+  LabelFile,
   CarLabel,
   Provenance,
   Sensor,

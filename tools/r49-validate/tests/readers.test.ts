@@ -6,7 +6,7 @@ import { folderFiles } from '@rails49/r49/folder';
 import { readerDisagreements, readOutcome, type ReaderOutcome } from '../src/readers.ts';
 
 // A conformance case, so the test does not depend on what the corpus holds.
-const CASE = 'conformance/cases/format-v4/archive.r49';
+const CASE = 'conformance/cases/format-v5/archive.r49';
 const caseFiles = () => folderFiles(fileURLToPath(new URL(`../../../${CASE}`, import.meta.url)));
 
 /** The case's files, with a stray image beside them. */

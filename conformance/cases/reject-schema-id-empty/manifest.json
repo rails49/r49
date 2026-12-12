@@ -1,12 +1,11 @@
 {
-  "version": 4,
+  "version": 5,
   "layout": {
     "name": "Test Layout",
     "scale": "HO",
     "calibration": {
       "points": []
-    },
-    "sensors": []
+    }
   },
   "camera": {
     "resolution": {
@@ -14,6 +13,6 @@
       "height": 1080
     }
   },
-  "images": [],
-  "id": ""
+  "id": "",
+  "reference": "frame.jpg"
 }

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "id": "aBcDeFgHiJk",
   "layout": {
     "scale": "HO"
@@ -10,9 +10,5 @@
       "height": 1080
     }
   },
-  "images": [
-    {
-      "filename": "/frame-01.jpg"
-    }
-  ]
+  "reference": "/frame-01.jpg"
 }

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "id": "aBcDeFgHiJk",
   "layout": {
     "scale": "HO",
@@ -18,8 +18,7 @@
           "label": "origin"
         }
       ]
-    },
-    "sensors": []
+    }
   },
   "camera": {
     "resolution": {
@@ -27,5 +26,5 @@
       "height": 1080
     }
   },
-  "images": []
+  "reference": "frame.jpg"
 }

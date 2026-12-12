@@ -1,0 +1,10 @@
+{
+  "description": "A label file under images/ beside no image. The archive loads and reports it.",
+  "result": "accept",
+  "image_mismatches": [
+    {
+      "rule": "images/orphan",
+      "filename": "images/b.jpg.json"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The gate, which CI runs as it is: @rails49/r49's tests and conformance
 # runner; rails49-r49's ruff, black, pyright, tests and conformance runner;
-# the same ruff, black and pyright over the validator's read.py; r49-validate's
+# the same ruff, black and pyright over the validator's read.py and
+# scripts/convert-v4.py; r49-validate's
 # tests; the check that every Markdown link goes somewhere; the two packages'
 # one version, and their conformance cases run as installed; the comparison of
 # the two packages over the corpus; and r49-validate itself over
@@ -29,14 +30,15 @@ fi
 "${pnpm[@]}" -r test
 
 # Python: rails49-r49's lint, types and tests, which walk the conformance
-# cases; and the same lint and types over the validator's read.py.
-read_py=../../tools/r49-validate/read.py
+# cases; and the same lint and types over the validator's read.py and the
+# version 4 conversion script.
+scripts=(../../tools/r49-validate/read.py ../../scripts/convert-v4.py)
 (
   cd packages/r49-py
   uv sync --locked
-  uv run --locked ruff check --config pyproject.toml . "$read_py"
-  uv run --locked black --config pyproject.toml --check . "$read_py"
-  uv run --locked pyright . "$read_py"
+  uv run --locked ruff check --config pyproject.toml . "${scripts[@]}"
+  uv run --locked black --config pyproject.toml --check . "${scripts[@]}"
+  uv run --locked pyright . "${scripts[@]}"
   uv run --locked pytest -q
 )
 

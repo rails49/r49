@@ -15,11 +15,13 @@ see [Licences](#licences) for which paths are which.
 
 ## What a `.r49` is
 
-One folder named `*.r49`, holding `manifest.json` plus the JPEGs it
-describes. The manifest is schema version 4: the layout's scale, a calibration
-that ties image pixels to real millimetres, sensor points, and — per image — the
-cars, each a two-point span along the centerline of its visible part, carrying a
-record of who authored it.
+One folder named `*.r49`, in format version 5. `manifest.json` holds the
+layout: its scale, a calibration that ties pixels of the reference image to
+real millimetres, and its tracks. The reference image sits beside it and the
+other JPEGs under `images/`. Each image has a label file beside it, holding
+its cars, each a two-point span along the centerline of its visible part,
+carrying a record of who authored it. `sensors.json` holds sensor points, and
+the corpus holds none.
 
 **[FORMAT.md](FORMAT.md) defines the format in full**: every manifest field, the
 calibration fit, the rule ids, and which rules are the format's and which are
@@ -27,9 +29,8 @@ this corpus's. It is all you need to write your own reader. The terms it uses
 are in [GLOSSARY.md](GLOSSARY.md), and the decisions behind it in
 [docs/adr/](docs/adr/).
 
-You make one with the [editor](https://occupancy.rails49.org). It runs entirely in the
-browser; there is no account and nothing is uploaded anywhere. Open a layout,
-calibrate it, label the cars, save the file.
+You make one with the editor of [rails49/occupancy](https://github.com/rails49/occupancy),
+which a box's occupancy service serves.
 
 [`conformance/`](conformance/) holds cases any reader can run to show it agrees
 with FORMAT.md: inputs, and whether each is accepted or refused under which rule
@@ -80,8 +81,8 @@ describes.
 
 Archives are stored in plain git, not LFS. Git stores each file once, by the
 hash of its content, so an update that adds images stores and uploads only its
-new image files and its changed `manifest.json`. The images already here are
-not stored again.
+new image files and their label files. The images already here are not stored
+again.
 
 ## Licences
 

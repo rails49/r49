@@ -1,0 +1,5 @@
+{
+  "description": "An unknown key at the root of a label file: refused, not ignored.",
+  "result": "reject",
+  "rule": "manifest/unknown-key"
+}

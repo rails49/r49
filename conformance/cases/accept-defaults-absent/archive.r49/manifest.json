@@ -1,0 +1,14 @@
+{
+  "version": 5,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "N"
+  },
+  "camera": {
+    "resolution": {
+      "width": 640,
+      "height": 480
+    }
+  },
+  "reference": "a.jpg"
+}

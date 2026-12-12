@@ -61,25 +61,28 @@ export interface ValidateOptions {
 }
 
 /**
- * What one archive holds, read once: its id, its manifest, and the SHA-256 of
- * each image's bytes by filename. The checks that compare archives read only
- * this, so an archive other than a submission is opened once and not kept.
+ * What one archive holds, read once: its id, its manifest, its images with
+ * their labels, and the SHA-256 of each image's bytes by filename. The checks
+ * that compare archives read only this, so an archive other than a submission
+ * is opened once and not kept.
  */
 export interface Contents {
   readonly path: string;
   readonly id: string;
   readonly manifest: ManifestData;
+  readonly labeled: readonly Image[];
   readonly images: ReadonlyMap<string, string>;
 }
 
 async function contentsOf(path: string, archive: R49Archive): Promise<Contents> {
   const manifest = archive.getManifest();
+  const labeled = archive.getImages();
   const images = new Map<string, string>();
-  for (const image of manifest.images) {
+  for (const image of labeled) {
     const bytes = await archive.getImage(image.filename);
     if (bytes) images.set(image.filename, createHash('sha256').update(bytes).digest('hex'));
   }
-  return { path, id: manifest.id, manifest, images };
+  return { path, id: manifest.id, manifest, labeled, images };
 }
 
 /** The contents of an archive that is not a submission, or `null` for one that will not open. */
@@ -98,7 +101,7 @@ function facts(
   archive: R49Archive
 ): Omit<ArchiveReport, 'path' | 'scope' | 'change' | 'errors' | 'warnings'> {
   const manifest = archive.getManifest();
-  const images = manifest.images;
+  const images = archive.getImages();
   const obliquity = obliquityOf(manifest);
   return {
     id: manifest.id,
@@ -116,26 +119,26 @@ function facts(
 }
 
 /**
- * `images/missing` and `images/orphan` — the manifest and the files must name the
- * same images, both ways. Format rules, but `load()` reports them rather than
- * refusing, so they are checked here.
+ * `images/missing` and `images/orphan` — the reference image is in the archive,
+ * and every file is part of it. Format rules, but `load()` reports them rather
+ * than refusing, so they are checked here.
  */
 function checkImages(archive: R49Archive): Finding[] {
   return archive.imageMismatches().map(({ rule, filename }) => ({
     code: rule,
     message:
       rule === 'images/missing'
-        ? `The manifest names ${filename}, but the archive contains no such file.`
-        : `${filename} is in the archive but no manifest entry references it. ` +
-          `An unreferenced image is weight the corpus carries in git forever.`,
+        ? `The manifest names ${filename} as the reference image, but the archive contains no such file.`
+        : `${filename} is in the archive but is no part of it: not manifest.json, sensors.json, ` +
+          `the reference image, an image under images/ or the label file of an image. ` +
+          `A stray file is weight the corpus carries in git forever.`,
   }));
 }
 
 /** `images/checked`: every checked point lies inside its image. */
 function checkCheckedPoints(archive: R49Archive): Finding[] {
-  const { camera, images } = archive.getManifest();
-  const { width, height } = camera.resolution;
-  return images.flatMap(image =>
+  const { width, height } = archive.getManifest().camera.resolution;
+  return archive.getImages().flatMap(image =>
     (image.checked ?? [])
       .filter(({ x, y }) => x < 0 || x > width || y < 0 || y > height)
       .map(({ x, y }) => ({
@@ -151,7 +154,7 @@ function checkCheckedPoints(archive: R49Archive): Finding[] {
 function checkLabels(archive: R49Archive): Finding[] {
   const findings: Finding[] = [];
 
-  for (const image of archive.getManifest().images) {
+  for (const image of archive.getImages()) {
     for (const label of image.labels) {
       if (label.provenance === 'proposed' && !image.labeled_complete) {
         findings.push({
@@ -358,8 +361,8 @@ function compareWithBase(
     return { change: { kind: 'new' }, warnings };
   }
 
-  const before = new Map(earlier.manifest.images.map(img => [img.filename, img]));
-  const after = new Map(submitted.manifest.images.map(img => [img.filename, img]));
+  const before = new Map(earlier.labeled.map(img => [img.filename, img]));
+  const after = new Map(submitted.labeled.map(img => [img.filename, img]));
   const afterByHash = new Map([...submitted.images].map(([filename, hash]) => [hash, filename]));
 
   const kept: [Image, Image][] = [];
@@ -425,7 +428,7 @@ function compareWithBase(
 }
 
 /**
- * Whether two manifest entries for one image differ in their labels or
+ * Whether two versions of one image differ in their labels or
  * `labeled_complete`, whatever their key order.
  */
 function labelsChanged(before: Image, after: Image): boolean {
@@ -434,20 +437,19 @@ function labelsChanged(before: Image, after: Image): boolean {
 }
 
 /**
- * Whether two layouts differ in their calibration, sensors, tracks or scale,
- * whatever their key order. No tracks and an empty list of tracks are the same.
+ * Whether two layouts differ in their calibration, tracks or scale, whatever
+ * their key order. No tracks and an empty list of tracks are the same.
  */
 function layoutChanged(before: Layout, after: Layout): boolean {
-  const layoutOf = ({ calibration, sensors, tracks, scale }: Layout) => ({
+  const layoutOf = ({ calibration, tracks, scale }: Layout) => ({
     calibration,
-    sensors,
     tracks: tracks ?? [],
     scale,
   });
   return canonical(layoutOf(before)) !== canonical(layoutOf(after));
 }
 
-/** A parsed manifest value as JSON with every object's keys sorted. */
+/** A parsed value as JSON with every object's keys sorted. */
 function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, v) =>
     v && typeof v === 'object' && !Array.isArray(v)

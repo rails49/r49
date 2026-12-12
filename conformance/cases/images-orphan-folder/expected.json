@@ -1,5 +1,5 @@
 {
-  "description": "A folder holding a file, not under a dot path, that no image names.",
+  "description": "A folder holding an image outside images/, not under a dot path. It is no part of the archive.",
   "result": "accept",
   "image_mismatches": [
     {

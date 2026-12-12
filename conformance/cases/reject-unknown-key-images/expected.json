@@ -1,0 +1,5 @@
+{
+  "description": "A manifest that lists images, as version 4 did. The images are the files in the folder, and the manifest has no images key.",
+  "result": "reject",
+  "rule": "manifest/unknown-key"
+}

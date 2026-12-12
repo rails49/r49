@@ -1,5 +1,5 @@
 {
-  "description": "A filename whose first segment is exactly ..: it climbs out of the archive.",
+  "description": "A reference image filename whose first segment is exactly ..: it climbs out of the archive.",
   "result": "reject",
   "rule": "manifest/filename"
 }

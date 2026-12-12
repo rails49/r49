@@ -10,10 +10,10 @@ import { R49Archive, R49Error, memoryFiles, RULES, FORMAT_RULES, CORPUS_RULES, t
 
 function manifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    version: 4,
-    layout: { scale: 'HO', calibration: { points: [] }, sensors: [] },
+    version: 5,
+    layout: { scale: 'HO', calibration: { points: [] } },
     camera: { resolution: { width: 1920, height: 1080 } },
-    images: [],
+    reference: 'a.jpg',
     ...overrides,
   };
 }
@@ -44,7 +44,7 @@ describe('the rule set', () => {
 });
 
 describe('setManifest names the rule it refused on', () => {
-  it('manifest/version for a value with no version 4, null included', () => {
+  it('manifest/version for a value with no version 5, null included', () => {
     expect(ruleOf({})).toBe('manifest/version');
     expect(ruleOf(null)).toBe('manifest/version');
   });
