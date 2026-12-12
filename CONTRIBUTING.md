@@ -45,9 +45,9 @@ separation on screen mixes size with distance. And the fit trusts long baselines
 more, because your click is off by a fixed number of pixels either way — so a
 short baseline is proportionally noisier.
 
-**One archive is one camera position.** The calibration, the camera and the
-sensors are stored per *layout*, not per image, so moving the camera between
-shots invalidates all three at once. Vary the lighting and the rolling stock
+**One archive is one camera position.** The calibration and the camera are
+stored per *archive*, not per image, so moving the camera between shots
+invalidates both at once. Vary the lighting and the rolling stock
 *within* an archive; a new camera position is a new archive. This is the easiest
 way to ruin an otherwise excellent submission.
 
@@ -111,21 +111,16 @@ has no `sensors.json`.
 1. Choose a slug: lowercase, digits, hyphens. `cars 0-10` becomes `cars-0-10`.
    CI blocks anything else, because spaces break the tooling that walks the
    changed files.
-2. Unpack the `.r49` file the editor saves into a folder of that name under
-   `archives/<your-github-handle>/`, so that `manifest.json` and the reference
-   image sit at the folder's root. CI refuses a `.r49` under `archives/` that is a file and
-   not a folder.
-
-   ```bash
-   unzip cars.r49 -d archives/<your-github-handle>/cars-0-10.r49
-   ```
-
+2. Copy the `.r49` folder the editor saves to
+   `archives/<your-github-handle>/<slug>.r49`, and delete its `sensors.json` if
+   it has one. CI refuses a `.r49` under `archives/` that is a file and not a
+   folder, and an archive that holds a `sensors.json`.
 3. Open a pull request and confirm the three statements in the template.
 
-To change an archive that is already merged, edit it and save it. Delete the
-contents of its folder, then unpack the new save into it. Keep its id and its image paths: other projects refer to
-an image by archive id and path, and CI warns when an update removes or
-renames one.
+To change an archive that is already merged, edit it, save it, and replace its
+folder's contents with the new save. Keep its id and its image paths: other
+projects refer to an image by archive id and path, and CI warns when an update
+removes or renames one.
 
 ### The held-out list
 
@@ -144,11 +139,10 @@ image stays.
 
 ### What an update does
 
-An update is a submission with the id of an archive already in the corpus. It
-adds images, changes the labels of images already there, and can remove an
-image. An image the update leaves out stays, with its labels. So once your
-images are merged, you can delete them on the box to make room. To start over
-after the camera moved, start a new archive, with a new id, on the box.
+An update is a submission with the id of an archive already in the corpus. Its
+folder is the whole archive: it adds images, changes the labels of images
+already there, and removes each image it leaves out. To start over after the
+camera moved, start a new archive, with a new id.
 
 To remove an image from the corpus, delete its file and its label file, and its
 line in the held-out list if it has one, in the same pull request.
