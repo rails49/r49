@@ -262,6 +262,24 @@ class TestFolder:
         archive = r49.load(folder(tmp_path / "layout.r49", files))
         assert archive.image_mismatches() == [r49.ImageMismatch("images/missing", ".a.jpg")]
 
+    def test_reads_a_link_to_a_file_as_that_file_and_leaves_out_other_links(
+        self, tmp_path: Path
+    ) -> None:
+        folder(tmp_path / "elsewhere", {"ref.jpg": JPEG, "b.jpg": b"b", "shots/c.jpg": JPEG})
+        root = folder(tmp_path / "layout.r49", {"manifest.json": layout_manifest("ref.jpg")})
+        (root / "images").mkdir()
+        (root / "ref.jpg").symlink_to(Path("..", "elsewhere", "ref.jpg"))
+        (root / "images" / "b.jpg").symlink_to(Path("..", "..", "elsewhere", "b.jpg"))
+        (root / "images" / "shots").symlink_to(Path("..", "..", "elsewhere", "shots"))
+        (root / "images" / "broken.jpg").symlink_to(Path("..", "..", "elsewhere", "absent.jpg"))
+
+        archive = r49.load(root)
+
+        assert archive.entries() == ["images/b.jpg", "manifest.json", "ref.jpg"]
+        assert [image.filename for image in archive.images] == ["images/b.jpg", "ref.jpg"]
+        assert archive.image("images/b.jpg") == b"b"
+        assert archive.image_mismatches() == []
+
     def test_refuses_a_folder_with_no_manifest(self, tmp_path: Path) -> None:
         with pytest.raises(r49.R49Error) as refused:
             r49.load(folder(tmp_path / "layout.r49", {"a.jpg": JPEG}))

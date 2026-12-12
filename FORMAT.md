@@ -31,7 +31,9 @@ UTF-8 JSON with no byte-order mark, and the images. At its root it holds:
   sensors.
 
 Every other image is under `images/`, at any depth, with its label file if it
-has one. Nothing else.
+has one. Nothing else. A reader reads a symbolic link to a file as that file,
+and does not follow a symbolic link to a folder or count a broken link as a
+file.
 
 The **images** are the reference image and every file under `images/` whose
 name does not end in `.json`, in order of path. The manifest lists none of
@@ -311,8 +313,6 @@ A reader that refuses an archive names the rule it broke by its **rule id**. The
 id is the contract; the wording of the message is not. When an archive breaks
 more than one rule, which one is reported is not specified.
 
-| Rule id | The archive is refused because |
-| :--- | :--- |
 The rules whose ids start with `manifest/` hold for all three kinds of JSON
 file: the manifest, a label file and the sensors file.
 
