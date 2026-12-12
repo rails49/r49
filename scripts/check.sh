@@ -4,9 +4,10 @@
 # the same ruff, black and pyright over the validator's read.py and
 # scripts/convert-v4.py; r49-validate's tests; r49-submit's ruff, black,
 # pyright and tests; the check that every Markdown link goes somewhere; the
-# two packages' one version, and their conformance cases run as installed; the comparison of
-# the two packages over the corpus; and r49-validate itself over
-# CONTRIBUTING.md's capture table, every corpus archive and the held-out list.
+# two packages' one version, and their conformance cases run as installed;
+# the comparison of the two packages over the corpus; and r49-validate itself
+# over CONTRIBUTING.md's capture table, every corpus archive and the held-out
+# list.
 # `r49-validate list` names the corpus.
 set -euo pipefail
 cd "$(dirname "$0")/.."

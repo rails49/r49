@@ -18,7 +18,7 @@ from urllib.parse import unquote
 
 import pytest
 
-from r49_submit.submit import Environment, run
+from r49_submit.submit import Environment, pull_request_state, run
 
 VALIDATOR = Path(__file__).resolve().parents[2] / "r49-validate" / "dist" / "cli.js"
 ID = "aBcDeFgHiJk"
@@ -212,19 +212,28 @@ def git(cwd: Path, *args: str) -> str:
 
 class GitHub:
     """A stand-in for GitHub over the local bare remote. With ``merges`` it
-    merges each pull request by moving the remote's main to its branch."""
+    merges each pull request by moving the remote's main to its branch. A pull
+    request is open until it is merged."""
 
     def __init__(self, remote: Path) -> None:
         self.remote = remote
         self.merges = True
         self.opened: list[str] = []
+        self.merged: set[str] = set()
+
+    def url(self, branch: str) -> str:
+        return f"https://github.example.org/r49/pull/{self.opened.index(branch) + 1}"
 
     def open_pull_request(self, branch: str, title: str, body: str) -> str:
         self.opened.append(branch)
-        return f"https://github.example.org/r49/pull/{len(self.opened)}"
+        return self.url(branch)
+
+    def open_pull_requests(self, prefix: str) -> list[str]:
+        return [self.url(b) for b in self.opened if b.startswith(prefix) and b not in self.merged]
 
     def merge(self) -> None:
         git(self.remote, "update-ref", "refs/heads/main", f"refs/heads/{self.opened[-1]}")
+        self.merged.add(self.opened[-1])
 
     def wait_for_merge(self, url: str) -> bool:
         if self.merges:
@@ -908,3 +917,162 @@ def test_a_box_with_no_copy_of_the_corpus_submits_its_images(
     assert box.copy is None
     assert (clone / NEW / "images/a.jpg").read_bytes() == jpeg(1)
     assert "review fixes" not in result.out
+
+
+def test_a_clone_whose_main_is_ahead_of_r49s_main_is_refused(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    new_images_on_the_box(box)
+    commit(clone)
+    write(clone, {"notes.txt": b"my own work\n"})
+    git(clone, "add", "-A")
+    git(clone, "commit", "-qm", "my own work")
+    ahead = git(clone, "rev-parse", "HEAD")
+
+    result = submit(clone, box, github)
+
+    assert result.code == 1
+    assert "commits r49's main does not hold" in result.err
+    assert github.opened == []
+    assert git(clone, "rev-parse", "HEAD") == ahead
+    assert git(remote, "branch", "--format=%(refname:short)").splitlines() == ["main"]
+
+
+def test_a_failed_push_leaves_main_at_r49s_main_and_the_next_run_opens_the_pull_request(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    new_images_on_the_box(box)
+    hook = remote / "hooks" / "pre-receive"
+    commit(clone)
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+
+    with pytest.raises(RuntimeError, match="git push"):
+        submit(clone, box, github)
+
+    assert git(clone, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
+    assert git(clone, "rev-parse", "--abbrev-ref", "HEAD").strip() == "main"
+    assert git(clone, "status", "--porcelain") == ""
+    assert git(clone, "branch", "--format=%(refname:short)").splitlines() == ["main"]
+    assert github.opened == []
+
+    hook.unlink()
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert len(github.opened) == 1
+
+
+def test_a_run_while_the_pull_request_is_open_cleans_the_box_and_opens_no_other(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    corpus_archive(clone, **A)
+    box_archive(box, **A, **B)
+    github.merges = False
+    submit(clone, box, github)
+    write(box.root, A)  # an image main holds, for this run to clean
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert len(github.opened) == 1
+    assert result.out == (
+        "deleted from the box (1)\n  images/a.jpg\n"
+        "https://github.example.org/r49/pull/1 is still open. "
+        "The next run after its merge cleans the box.\n"
+    )
+    assert sorted(files_under(box.root)) == [*sorted(B), "manifest.json", "ref.jpg"]
+    assert box.followed == 0
+    assert git(clone, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
+
+
+CALIBRATION = {
+    "points": [
+        {"px": {"x": x, "y": y}, "world": {"x": x, "y": y, "z": 0}}
+        for x, y in [(0, 0), (1900, 0), (1900, 1000), (0, 1000)]
+    ]
+}
+"""One pixel per millimetre at HO: a DPT of 16.5, so two placements are one
+when their cars are within about 49 px."""
+
+
+def test_a_new_image_between_two_corpus_placements_changes_neither_count_nor_side(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    # Five placements in the corpus; the fifth, at x = 760, is held out. The
+    # fourth, at x = 700, is not, and is 60 px from it: two placements.
+    xs = [100, 300, 500, 700, 760]
+    corpus_archive(
+        clone,
+        **{"manifest.json": manifest(calibration=CALIBRATION)},
+        **{f"images/p{k}.jpg": jpeg(k) for k in range(1, 6)},
+        **{f"images/p{k}.jpg.json": labels(True, x) for k, x in enumerate(xs, start=1)},
+    )
+    (clone / "archives/held-out.txt").write_text(f"{ID}/images/p5.jpg\n")
+    # m.jpg stands 30 px from each. n1 to n5 are new placements 6 to 10.
+    new = {"m": 730, "n1": 1000, "n2": 1200, "n3": 1400, "n4": 1600, "n5": 1800}
+    write(
+        box.root,
+        {
+            "manifest.json": manifest(calibration=CALIBRATION),
+            "ref.jpg": jpeg(0),
+            **{f"images/{n}.jpg": jpeg(100 + i) for i, n in enumerate(new)},
+            **{f"images/{n}.jpg.json": labels(True, x) for n, x in new.items()},
+        },
+    )
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert (clone / "archives/held-out.txt").read_text() == (
+        f"{ID}/images/p5.jpg\n{ID}/images/m.jpg\n{ID}/images/n5.jpg\n"
+    )
+
+
+def test_a_deleted_image_goes_with_its_label_file_when_the_box_lists_only_the_image(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    at = corpus_with_a_held_out_image(clone, remote)
+    box_archive(box)
+    box.copy = Copy(at, deleted=["alice/yard.r49/images/b.jpg"])
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert git(remote, "diff", "--name-status", "main~1..main").splitlines() == [
+        f"D\t{CORPUS}/images/b.jpg",
+        f"D\t{CORPUS}/images/b.jpg.json",
+        "M\tarchives/held-out.txt",
+    ]
+
+
+def check(**fields: Any) -> dict[str, Any]:
+    return {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "SUCCESS", **fields}
+
+
+def view(state: str = "OPEN", review: str = "", *checks: dict[str, Any]) -> dict[str, Any]:
+    return {"state": state, "reviewDecision": review, "statusCheckRollup": list(checks)}
+
+
+@pytest.mark.parametrize(
+    ("answer", "state"),
+    [
+        (view("MERGED"), "merged"),
+        (view("CLOSED"), "closed"),
+        (view("OPEN", ""), "pending"),
+        (view("OPEN", "REVIEW_REQUIRED", check(status="IN_PROGRESS", conclusion=None)), "pending"),
+        (
+            view("OPEN", "REVIEW_REQUIRED", {"__typename": "StatusContext", "state": "PENDING"}),
+            "pending",
+        ),
+        (view("OPEN", "REVIEW_REQUIRED", check(), check(conclusion="FAILURE")), "failed"),
+        (view("OPEN", "", {"__typename": "StatusContext", "state": "ERROR"}), "failed"),
+        (view("OPEN", "REVIEW_REQUIRED", check()), "maintainer"),
+        (view("OPEN", "APPROVED", check()), "pending"),
+        (view("OPEN", "", check()), "pending"),
+    ],
+)
+def test_the_state_of_a_pull_request_from_what_gh_returns(
+    answer: dict[str, Any], state: str
+) -> None:
+    assert pull_request_state(answer) == state

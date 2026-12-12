@@ -102,28 +102,20 @@ pnpm --filter "@rails49/r49-validate..." build
 uv run --project tools/r49-submit r49-submit http://box/live
 ```
 
-It takes the images you marked labeled complete, with their label files and
-the reference image, names the held-out ones, checks them as CI does, and
-opens the pull request with merge on green turned on. It waits for the merge
-and then has the box delete each image it merged, with its label file. An
-image you are still labeling stays on the box. When the pull request waits for
-the maintainer, the command says so and ends. Run it again after the merge and
-it cleans the box. [`tools/r49-submit`](tools/r49-submit/README.md) has the
-details.
+It submits the images you marked labeled complete, with their label files and
+the reference image, and the review fixes you made on the box, in one pull
+request with merge on green turned on. After the merge it deletes from the box
+what was merged. An image you are still labeling stays on the box. When the
+pull request waits for the maintainer, the command says so and ends; run it
+again after the merge and it cleans the box.
+[`tools/r49-submit`](tools/r49-submit/README.md) describes each step.
 
-Review fixes go the same way. A box whose occupancy service keeps a copy of
-the corpus lets you fix labels, correct a track or a reference point under
-the same id, and delete an image, in that copy. `r49-submit` takes every file
-of the copy that differs from the commit the copy is at, with the box's images
-if it has some, into one pull request. It removes the held-out line of each
-deleted image. It lists every deletion and asks before it goes on, and it
-names each archive whose layout changed. It stops when `main` changed one of
-those files since the copy's commit. After the merge the box brings its copy
-to `main`; a box that refuses still holds changes not yet sent, and the
-command says so.
+A box whose occupancy service keeps a copy of the corpus lets you fix labels,
+correct a track or a reference point under the same id, and delete an image,
+in that copy. The command lists every deletion and asks before it goes on.
 
-The pull request's description carries the template's three statements.
-Confirm them on its page.
+You still do two things by hand: answer that question, and confirm the pull
+request template's three statements on the pull request's page.
 
 The corpus stores each archive as a folder:
 

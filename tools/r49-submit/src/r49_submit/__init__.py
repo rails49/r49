@@ -1,1 +1,1 @@
-"""``r49-submit``: bring a box's labeled-complete images into a clone of r49."""
+"""``r49-submit``: submit a box's labeled-complete images and review fixes to r49."""

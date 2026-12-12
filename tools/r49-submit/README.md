@@ -15,8 +15,9 @@ pnpm --filter "@rails49/r49-validate..." build
 uv run --project tools/r49-submit r49-submit http://box/live
 ```
 
-It refuses a clone that is not on `main` or has changes. It fetches `origin`
-and brings `main` to `origin/main`.
+It refuses a clone that is not on `main`, has changes, or whose `main` holds
+commits `origin/main` does not. It fetches `origin` and brings `main` to
+`origin/main`.
 
 It reads the box's archive through the occupancy service's list route,
 `GET <address>/archive/`, and each file at `GET <address>/archive/<path>`.
@@ -27,47 +28,56 @@ It reads the box's archive through the occupancy service's list route,
    the label file first, with `If-Match` set to the `ETag` of the box's
    `manifest.json`. It never deletes the reference image, and never an image
    `main` does not hold with the same bytes.
-2. It takes the labeled-complete images, with their label files, and the
+2. When a pull request of the command for the box's archive, from a branch
+   `r49-submit/<id>-...`, is still open, it prints its address and ends. The
+   next run after the merge cleans the box.
+3. It takes the labeled-complete images, with their label files, and the
    reference image. It never takes the sensors file.
-3. It finds the archive with the same id under `archives/<handle>/`. With
+4. It finds the archive with the same id under `archives/<handle>/`. With
    none, it makes a new folder named by the railroad's name and the date, with
    `b`, `c` after the date when the name is taken, and copies the box's
    manifest into it. It prints why: what changed since the handle's last
    archive of that railroad, or that there is none.
-4. It copies each image the archive does not hold, with its label file. It
+5. It copies each image the archive does not hold, with its label file. It
    leaves an image the archive holds alone, with its labels, and stops when a
    filename matches with other bytes. The reference image goes without its
    label file when another archive holds the same bytes, or when it is not
    labeled complete.
-5. It adds held-out lines to `archives/held-out.txt`. The archive's placements
-   in the corpus are counted. New placements, in order of their first image's
-   path, carry on that count, and every fifth is held out with all its images.
-   A new image of a placement in the corpus goes to that placement's side.
-6. It takes the review fixes from the box's copy of the corpus, read at
+6. It adds held-out lines to `archives/held-out.txt`. The archive's placements
+   in the corpus, and which of them are held out, come from the corpus's
+   images alone; a new image changes neither. A new image that shares a
+   placement with a corpus image goes to that placement's side. When it shares
+   one with two corpus placements, it is held out if either is. The other new
+   images form new placements among themselves. In order of their first
+   image's path, they carry on the count of the corpus's placements, and every
+   fifth is held out with all its images.
+7. It takes the review fixes from the box's copy of the corpus, read at
    `GET <address>/corpus/changes`: the commit the copy is at, the files
    changed since and the files deleted since, each a path under `archives/`.
    A box that keeps no copy answers 404, and there are no fixes. A changed
    file whose bytes `main` holds, or a deleted file `main` does not hold, is
-   left out: it was sent before. When `main` changed one of the other files
-   since the copy's commit, it stops and names the file. It copies each
+   left out: it was sent before. A deleted image's label file is deleted with
+   it, whether the box lists it or not. When `main` changed one of the other
+   files since the copy's commit, it stops and names the file. It copies each
    changed file from `GET <address>/corpus/<path>` into `archives/`, deletes
    each deleted file, and removes the held-out line of each deleted image. It
    lists every deletion and asks first; an answer other than `yes` stops it
    with the clone as it was. It prints each archive whose manifest changed.
    With no image to send with labels and no fixes, it says there is nothing on
-   the box to submit and goes to step 10.
-7. It runs the validator over the archives and the held-out list as CI does,
+   the box to submit and goes to step 11.
+8. It runs the validator over the archives and the held-out list as CI does,
    against the clone's `HEAD`.
-8. It commits the archives and the held-out list in one commit, pushes it to a
-   branch `r49-submit/<id>-<commit>` and puts `main` back at `origin/main`. It
-   opens the pull request to `main` with `gh`, with what it added in its
-   description followed by the pull request template, and turns on merge on
-   green with rebase.
-9. It waits for the merge. A pull request that waits for a review ends the
-   command with a line saying so; the next run cleans the box. After the merge
-   it deletes the branch, brings `main` to `origin/main` and does step 1
-   again.
-10. It has the box bring its copy of the corpus to `main` with
+9. It commits the archives and the held-out list in one commit on a branch
+   from `main`, and pushes it to a branch `r49-submit/<id>-<commit>`. Whether
+   the push succeeds or fails, the clone is back on `main` at `origin/main`
+   with no commit of its own. It opens the pull request to `main` with `gh`,
+   with what it added in its description followed by the pull request
+   template, and turns on merge on green with rebase.
+10. It waits for the merge. A pull request that waits for a review ends the
+    command with a line saying so; the next run cleans the box. After the
+    merge it deletes the branch, brings `main` to `origin/main` and does step
+    1 again.
+11. It has the box bring its copy of the corpus to `main` with
     `POST <address>/corpus/main`. A box that keeps no copy answers 404, and
     the command goes on. A 409 says the copy holds changes not yet sent; the
     command prints it, and the copy stays where it is.
@@ -77,6 +87,7 @@ the box, what it added, what it left alone, each held-out line it added, each
 review fix, and the pull request.
 
 Exit codes: 0 done, 1 refused with the clone unchanged, 2 the tool failed. A
-refusal is a clone not on `main` or with changes, a filename that matches with
-other bytes, a fix to a file `main` changed since the copy's commit, an answer
-other than `yes`, or a blocking rule, named by its id.
+refusal is a clone not on `main`, with changes or ahead of `origin/main`, a
+filename that matches with other bytes, a fix to a file `main` changed since
+the copy's commit, an answer other than `yes`, or a blocking rule, named by its
+id.
