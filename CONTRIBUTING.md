@@ -93,6 +93,27 @@ training as ground truth is the one loop this corpus exists to prevent.
 
 ## Submitting
 
+Submit from your box. In a clone of r49 on `main`, signed in with `gh`, run
+`r49-submit` with the box's address:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter "@rails49/r49-validate..." build
+uv run --project tools/r49-submit r49-submit http://box/live
+```
+
+It takes the images you marked labeled complete, with their label files and
+the reference image, names the held-out ones, checks them as CI does, and
+opens the pull request with merge on green turned on. It waits for the merge
+and then has the box delete each image it merged, with its label file. An
+image you are still labeling stays on the box. When the pull request waits for
+the maintainer, the command says so and ends. Run it again after the merge and
+it cleans the box. [`tools/r49-submit`](tools/r49-submit/README.md) has the
+details.
+
+The pull request's description carries the template's three statements.
+Confirm them on its page.
+
 The corpus stores each archive as a folder:
 
 ```
@@ -106,16 +127,8 @@ archives/<your-github-handle>/<slug>.r49/
 ```
 
 Each image's labels are in its label file beside it. An archive in the corpus
-has no `sensors.json`.
-
-1. Choose a slug: lowercase, digits, hyphens. `cars 0-10` becomes `cars-0-10`.
-   CI blocks anything else, because spaces break the tooling that walks the
-   changed files.
-2. Copy the `.r49` folder the editor saves to
-   `archives/<your-github-handle>/<slug>.r49`, and delete its `sensors.json` if
-   it has one. CI refuses a `.r49` under `archives/` that is a file and not a
-   folder, and an archive that holds a `sensors.json`.
-3. Open a pull request and confirm the three statements in the template.
+has no `sensors.json`. The slug is lowercase, digits and hyphens; `r49-submit`
+names a new archive's folder by the railroad's name and the date.
 
 To change an archive that is already merged, edit it, save it, and replace its
 folder's contents with the new save. Keep its id and its image paths: other
@@ -130,10 +143,9 @@ from the archive's root. CI refuses an
 entry that names no image in the corpus, and the removal of an entry whose
 image stays.
 
-- When you add an archive, name about one of its placements in five on the
-  list, in the same pull request: every image of each placement you choose. A
-  placement is where the cars stand; images with the same placement differ only
-  in light.
+- `r49-submit` holds out every fifth placement of an archive, with every image
+  of it. A placement is where the cars stand; images with the same placement
+  differ only in light.
 - Remove an entry only with its image, in the same pull request.
 - Never add an image that is already in the corpus.
 

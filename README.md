@@ -60,7 +60,7 @@ directories.
 
 ## Submitting
 
-Open a pull request adding your archive's folder. Read
+Run `r49-submit` with your box's address; it opens the pull request. Read
 **[CONTRIBUTING.md](CONTRIBUTING.md)** first — it is short, and the parts that
 matter most are not the obvious ones.
 
