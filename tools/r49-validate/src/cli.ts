@@ -39,14 +39,16 @@ r49-validate guidance --check <path>
                                   check a document's generated block against it
 r49-validate readers --python <report.json> <path>...
                                   compare read.py's outcomes with this package's
-r49-validate held-out             check ${HELD_OUT_LIST} against the corpus
+r49-validate held-out [--base <ref>]
+                                  check ${HELD_OUT_LIST} against the corpus
 r49-validate list [<path>...]     print the corpus archives, each ending in NUL:
                                   those in archives/, or, of those <path>... are
                                   in, the ones still on disk
 
 Options:
   --author <handle>   the pull request author, for the directory-ownership rule
-  --base <ref>        the git commit before the submission, for what an update changed
+  --base <ref>        the git commit before the submission, for what an update changed;
+                      for held-out, the list before it, for the lines it removes
   --check <path>      guidance only; verify instead of print. Exit 1 on drift.
   --python <path>     readers only; the JSON read.py wrote. Exit 1 on any difference.
   --width <px>        guidance only; reference frame width (default ${REFERENCE_WIDTH_PX})
@@ -204,7 +206,16 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   if (argv[0] === 'held-out') {
-    const findings = checkHeldOut(await readFile(HELD_OUT_LIST, 'utf8'), await corpusBeside([]));
+    const { values } = parseArgs({ args: [...argv.slice(1)], options: { base: { type: 'string' } } });
+    const before =
+      values.base === undefined
+        ? null
+        : execFileSync('git', ['show', `${values.base}:${HELD_OUT_LIST}`]).toString('utf8');
+    const findings = checkHeldOut(
+      await readFile(HELD_OUT_LIST, 'utf8'),
+      await corpusBeside([]),
+      before
+    );
     for (const finding of findings) process.stderr.write(`❌ ${finding.message}\n`);
     process.stderr.write(`${HELD_OUT_LIST}: ${findings.length} blocking error(s).\n`);
     return findings.length === 0 ? 0 : 1;

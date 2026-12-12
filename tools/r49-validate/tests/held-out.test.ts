@@ -33,4 +33,23 @@ describe('the held-out list', () => {
       'held-out/image',
     ]);
   });
+
+  describe('against the list before the change', () => {
+    const before = 'west/a.jpg\neast/c.jpg\n';
+    const withoutA = [{ id: 'west', images: new Map([['b.jpg', 'h2']]) }, corpus[1]];
+
+    it('accepts a removed image whose line goes in the same change', () => {
+      expect(checkHeldOut('east/c.jpg\n', withoutA, before)).toEqual([]);
+    });
+
+    it('refuses a removed image whose line stays', () => {
+      expect(codes(checkHeldOut(before, withoutA, before))).toEqual(['held-out/image']);
+    });
+
+    it('refuses a removed line whose image stays', () => {
+      const findings = checkHeldOut('east/c.jpg\n', corpus, before);
+      expect(codes(findings)).toEqual(['held-out/removed']);
+      expect(findings[0].message).toContain('west/a.jpg');
+    });
+  });
 });

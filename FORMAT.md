@@ -448,7 +448,10 @@ A submission under `archives/<handle>/` is refused, with the id shown, unless:
 | :--- | :--- |
 | *a format rule id* | The archive is valid under every [format rule](#format-rules). |
 | `archive/id-collision` | No other archive in the corpus has the same `id`. |
-| `images/duplicate` | No image has the same bytes as another image in this archive or in any other archive in the corpus. |
+| `archive/sensors` | The archive has no `sensors.json`. |
+| `images/duplicate` | No image has the same bytes as another image in this archive or in any other archive in the corpus. A reference image is exempt where the other image is the reference image of another archive. |
+| `images/shared-reference` | Of the archives whose reference images have the same bytes, at most one has the reference image's label file. |
+| `images/reference` | An [update](#warnings)'s reference image has the bytes of the reference image the corpus holds for its `id`. |
 | `images/checked` | Every checked point lies inside its image: `0 ≤ x ≤ width` and `0 ≤ y ≤ height` of `camera.resolution`. |
 | `images/checked-reason` | Every checked point's `reason`, where it has one, is one of the [reasons](#checked-point-reasons). |
 | `labels/provenance` | No label is `proposed` in an image not labeled complete. Marking an image complete confirms every label in it, proposals included. |
@@ -466,6 +469,7 @@ blank lines. It is refused unless:
 | Rule id | Rule |
 | :--- | :--- |
 | `held-out/image` | Every entry names an image of an archive in the corpus. The image need not be labeled complete. |
+| `held-out/removed` | An entry goes only when its image goes, in the same change. |
 
 ### Warnings
 
@@ -479,7 +483,9 @@ A warning is reported and never refuses a submission.
 | `images/incomplete` | Some images are not labeled complete. |
 
 An **update** is a submission with the `id` of an archive already in the
-corpus; its path may differ. These warnings compare it with that archive:
+corpus; its path may differ. It can remove an image. A layout change under the
+same `id` is accepted, and the report says the layout changed. These warnings
+compare it with that archive:
 
 | Rule id | Warns when |
 | :--- | :--- |

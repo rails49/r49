@@ -132,25 +132,26 @@ renames one.
 [`archives/held-out.txt`](archives/held-out.txt) names the images no model of
 the project trains on, one `<archive id>/<path>` per line, the image's path
 from the archive's root. CI refuses an
-entry that names no image in the corpus.
+entry that names no image in the corpus, and the removal of an entry whose
+image stays.
 
 - When you add an archive, name about one of its placements in five on the
   list, in the same pull request: every image of each placement you choose. A
   placement is where the cars stand; images with the same placement differ only
   in light.
-- Never remove an entry.
+- Remove an entry only with its image, in the same pull request.
 - Never add an image that is already in the corpus.
 
 ### What an update does
 
 An update is a submission with the id of an archive already in the corpus. It
-adds images and changes the labels of images already there. It never removes
-an image: an image the update leaves out stays, with its labels. So once your
+adds images, changes the labels of images already there, and can remove an
+image. An image the update leaves out stays, with its labels. So once your
 images are merged, you can delete them on the box to make room. To start over
 after the camera moved, start a new archive, with a new id, on the box.
 
-To remove an image from the corpus, open a pull request that deletes its file
-and its label file.
+To remove an image from the corpus, delete its file and its label file, and its
+line in the held-out list if it has one, in the same pull request.
 
 ### What review consists of
 

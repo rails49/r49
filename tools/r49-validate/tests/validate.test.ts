@@ -46,6 +46,10 @@ interface Build {
   filenames?: string[];
   extraEntry?: string;
   missingImage?: boolean;
+  /** Writes a `sensors.json` with one sensor. */
+  sensors?: boolean;
+  /** Leaves the reference image with no label file. */
+  unlabeledReference?: boolean;
 }
 
 /** A built archive's files, by path from its root. */
@@ -86,6 +90,8 @@ async function folderMap(opts: Build = {}): Promise<Map<string, Uint8Array>> {
     files.delete(name(0));
     files.delete(`${name(0)}.json`);
   }
+  if (opts.sensors) files.set('sensors.json', json({ sensors: [{ id: 's1', x: 10, y: 20 }] }));
+  if (opts.unlabeledReference) files.delete(`${name(0)}.json`);
   // Written beside the archive, so that it is no part of it.
   if (opts.extraEntry) files.set(opts.extraEntry, A_JPEG);
   return files;
@@ -288,6 +294,11 @@ describe('validate', () => {
       expect(nested.errors).toEqual([]);
     });
 
+    it('blocks a sensors file', async () => {
+      const result = await reportFor(await folder('archives/alice/west-yard.r49', { sensors: true }));
+      expect(codes(result.errors)).toEqual(['archive/sensors']);
+    });
+
     it('blocks an archive with no id as manifest/schema', async () => {
       const result = await reportFor(at('archives/alice/west-yard.r49', idlessArchive()));
 
@@ -336,17 +347,64 @@ describe('validate', () => {
     it('blocks an image another archive in the corpus has', async () => {
       const photo = aPhoto();
       const report = await validate(
-        [await folder('archives/alice/west-yard.r49', { photos: [photo, aPhoto()] })],
+        [await folder('archives/alice/west-yard.r49', { photos: [aPhoto(), photo] })],
         {
           author: 'alice',
-          corpus: [await contents('archives/bob/east-yard.r49', { id: 'bobsArchive', photos: [photo] })],
+          corpus: [await contents('archives/bob/east-yard.r49', { id: 'bobsArchive', photos: [aPhoto(), photo] })],
         }
       );
 
       const errors = report.archives[0].errors;
       expect(codes(errors)).toEqual(['images/duplicate']);
-      expect(errors[0].message).toContain('img_0.jpg');
-      expect(errors[0].message).toContain('archives/bob/east-yard.r49: img_0.jpg');
+      expect(errors[0].message).toContain('images/img_1.jpg');
+      expect(errors[0].message).toContain('archives/bob/east-yard.r49: images/img_1.jpg');
+    });
+
+    it('lets two archives share a reference image when only one has its label file', async () => {
+      const reference = aPhoto();
+      const report = await validate(
+        [
+          await folder('archives/alice/west-yard-b.r49', {
+            id: 'secondPoseX',
+            photos: [reference, aPhoto()],
+            unlabeledReference: true,
+          }),
+        ],
+        {
+          author: 'alice',
+          corpus: [await contents('archives/alice/west-yard.r49', { id: 'firstPoseXX', photos: [reference] })],
+        }
+      );
+
+      expect(report.archives[0].errors).toEqual([]);
+    });
+
+    it('blocks a shared reference image when both archives have its label file', async () => {
+      const reference = aPhoto();
+      const report = await validate(
+        [await folder('archives/alice/west-yard-b.r49', { id: 'secondPoseX', photos: [reference] })],
+        {
+          author: 'alice',
+          corpus: [await contents('archives/alice/west-yard.r49', { id: 'firstPoseXX', photos: [reference] })],
+        }
+      );
+
+      const errors = report.archives[0].errors;
+      expect(codes(errors)).toEqual(['images/shared-reference']);
+      expect(errors[0].message).toContain('archives/alice/west-yard.r49');
+    });
+
+    it('blocks an image under images/ with the bytes of another archive\'s reference image', async () => {
+      const reference = aPhoto();
+      const report = await validate(
+        [await folder('archives/alice/west-yard-b.r49', { id: 'secondPoseX', photos: [aPhoto(), reference] })],
+        {
+          author: 'alice',
+          corpus: [await contents('archives/alice/west-yard.r49', { id: 'firstPoseXX', photos: [reference] })],
+        }
+      );
+
+      expect(codes(report.archives[0].errors)).toEqual(['images/duplicate']);
     });
 
     it('blocks one photograph stored twice in one archive', async () => {
@@ -362,8 +420,8 @@ describe('validate', () => {
       const photo = aPhoto();
       const report = await validate(
         [
-          await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [photo] }),
-          await folder('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
+          await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [aPhoto(), photo] }),
+          await folder('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [aPhoto(), photo] }),
         ],
         { author: 'alice' }
       );
@@ -459,7 +517,26 @@ describe('validate', () => {
       expect(result.errors).toEqual([]);
     });
 
-    it('calls an added track a layout change', async () => {
+    it('blocks an update whose reference image has other bytes than the corpus holds for its id', async () => {
+      const [before, after, shot] = [aPhoto(), aPhoto(), aPhoto()];
+      const report = await validate(
+        [await folder('archives/alice/west-yard.r49', { photos: [after, shot], filenames: ['new.jpg', 'b.jpg'] })],
+        {
+          author: 'alice',
+          base: [
+            await contents('archives/alice/west-yard.r49', { photos: [before, shot], filenames: ['old.jpg', 'b.jpg'] }),
+          ],
+        }
+      );
+
+      const errors = report.archives[0].errors;
+      expect(codes(errors)).toEqual(['images/reference']);
+      expect(errors[0].message).toContain('new.jpg');
+      expect(errors[0].message).toContain('old.jpg');
+      expect(report.ok).toBe(false);
+    });
+
+    it('passes an added track under the same id, and calls it a layout change', async () => {
       const shot = aPhoto();
       const report = await validate(
         [
@@ -473,6 +550,8 @@ describe('validate', () => {
 
       const change = report.archives[0].change;
       expect(change?.kind === 'update' && change.layout).toBe(true);
+      expect(report.archives[0].errors).toEqual([]);
+      expect(report.ok).toBe(true);
     });
 
     it('counts a new labeled-complete mark as a relabel, and an empty track list as no layout change', async () => {
@@ -607,8 +686,8 @@ describe('validate', () => {
       const photo = aPhoto();
       const report = await validate(
         [
-          await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [photo] }),
-          await folder('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [photo] }),
+          await folder('archives/alice/west-yard.r49', { id: 'firstArchive', photos: [aPhoto(), photo] }),
+          await folder('archives/alice/east-yard.r49', { id: 'otherArchive', photos: [aPhoto(), photo] }),
         ],
         { author: 'alice' }
       );
@@ -617,18 +696,18 @@ describe('validate', () => {
 
       const shared = aPhoto();
       const beside = await validate(
-        [await folder('archives/alice/west-yard.r49', { photos: [shared] })],
+        [await folder('archives/alice/west-yard.r49', { photos: [aPhoto(), shared] })],
         {
           author: 'alice',
           corpus: [
             (await readContents(
-              await folder('archives/bob/east-yard.r49', { id: 'bobsArchive', photos: [shared] })
+              await folder('archives/bob/east-yard.r49', { id: 'bobsArchive', photos: [aPhoto(), shared] })
             ))!,
           ],
         }
       );
       expect(codes(beside.archives[0].errors)).toEqual(['images/duplicate']);
-      expect(beside.archives[0].errors[0].message).toContain('archives/bob/east-yard.r49: img_0.jpg');
+      expect(beside.archives[0].errors[0].message).toContain('archives/bob/east-yard.r49: images/img_1.jpg');
     });
 
     it('blocks an id a folder archive in the corpus already has', async () => {
