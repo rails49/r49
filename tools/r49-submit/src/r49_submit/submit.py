@@ -1,9 +1,15 @@
-"""``r49-submit <address>``: bring a box's labeled-complete images into a
-clone of r49, with held-out lines, checked as CI checks them.
+"""``r49-submit <address>``: submit a box's labeled-complete images to r49.
+
+It deletes from the box the images r49 ``main`` holds, brings the box's
+labeled-complete images into the clone with held-out lines, checks them as CI
+does, opens the pull request, waits for the merge, deletes from the box what
+was merged and has the box bring its copy of the corpus to ``main``.
 
 It reads the box's archive through the occupancy service's list route,
 ``GET <address>/archive/``, and each file at ``GET <address>/archive/<path>``.
-It copies files as they are and writes no JSON."""
+It deletes with ``DELETE <address>/archive/<path>`` and has the box follow
+``main`` with ``POST <address>/corpus/main``. It copies files as they are and
+writes no JSON."""
 
 from __future__ import annotations
 
@@ -13,13 +19,15 @@ import os
 import re
 import subprocess
 import sys
+import time
 import unicodedata
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Protocol, cast
 from urllib.parse import quote
 
 import r49
@@ -27,16 +35,33 @@ import r49
 USAGE = """\
 r49-submit <address>
 
-Run in a clone of r49, signed in with gh. <address> is the box's, as
-http://<box>/live. Copies the box's labeled-complete images, with their label
-files, and its reference image into the archive with the same id under
-archives/<handle>/, or into a new folder there named by the railroad's name
-and the date. Adds held-out lines, and runs the validator as CI does.
+Run in a clone of r49 on main, signed in with gh. <address> is the box's, as
+http://<box>/live. Deletes from the box the images r49 main holds. Copies the
+box's labeled-complete images, with their label files, and its reference image
+into the archive with the same id under archives/<handle>/, or into a new
+folder there named by the railroad's name and the date. Adds held-out lines,
+runs the validator as CI does, and opens the pull request with merge on green
+turned on. After the merge it deletes from the box what was merged.
 
 Exit codes: 0 done, 1 refused with the clone unchanged, 2 the tool failed.
 """
 
 HELD_OUT = "archives/held-out.txt"
+TEMPLATE = ".github/PULL_REQUEST_TEMPLATE.md"
+
+
+class GitHub(Protocol):
+    """The pull request's side of GitHub."""
+
+    def open_pull_request(self, branch: str, title: str, body: str) -> str:
+        """Opens a pull request from ``branch`` to ``main`` with merge on green
+        turned on, and returns its URL."""
+        ...
+
+    def wait_for_merge(self, url: str) -> bool:
+        """Waits until the pull request is merged, and returns True; or until
+        it waits for a review, and returns False."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -50,6 +75,7 @@ class Environment:
     today: Callable[[], date]
     validator: list[str]
     """The command that runs r49-validate in the clone."""
+    github: GitHub
     out: Callable[[str], object]
     err: Callable[[str], object]
 
@@ -62,7 +88,8 @@ class _Box:
     """The box's archive, read through the service's list route."""
 
     def __init__(self, address: str) -> None:
-        self._base = address.rstrip("/") + "/archive/"
+        self._address = address.rstrip("/")
+        self._base = self._address + "/archive/"
 
     def files(self) -> dict[str, str]:
         """Every file of the archive, by path, with the sha256 of its bytes."""
@@ -71,6 +98,31 @@ class _Box:
 
     def read(self, path: str) -> bytes:
         return self._get(quote(path))
+
+    def etag(self) -> str:
+        """The manifest's ``ETag``, which every write sends in ``If-Match``."""
+        with urllib.request.urlopen(self._base + "manifest.json") as response:
+            return cast(str, response.headers["ETag"])
+
+    def delete(self, path: str, etag: str) -> None:
+        request = urllib.request.Request(
+            self._base + quote(path), method="DELETE", headers={"If-Match": etag}
+        )
+        urllib.request.urlopen(request).close()
+
+    def follow_main(self) -> str | None:
+        """Has the box bring its copy of the corpus to ``main``. Returns what
+        stopped it, or None. A box that keeps no copy answers 404."""
+        request = urllib.request.Request(self._address + "/corpus/main", data=b"", method="POST")
+        try:
+            urllib.request.urlopen(request).close()
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return None
+            if error.code != 409:
+                raise
+            return error.read().decode(errors="replace")
+        return None
 
     def _get(self, path: str) -> bytes:
         with urllib.request.urlopen(self._base + path) as response:
@@ -131,6 +183,8 @@ def run(argv: list[str], env: Environment) -> int:
 
 def _submit(address: str, env: Environment) -> int:
     box = _Box(address)
+    _to_main(env)
+    _clean(box, env)
     listed = box.files()
     manifest_bytes = box.read("manifest.json")
     manifest = r49.parse_manifest(manifest_bytes)
@@ -173,6 +227,11 @@ def _submit(address: str, env: Environment) -> int:
     def sends_labels(path: str) -> bool:
         return complete(path) and not (path == reference and shared)
 
+    if not any(sends_labels(path) for path in added):
+        env.out("Nothing on the box to submit.\n")
+        _follow(box, env)
+        return 0
+
     held_out = env.cwd / HELD_OUT
     held_out_text = held_out.read_text() if held_out.exists() else ""
     lines = _held_out_lines(
@@ -208,11 +267,108 @@ def _submit(address: str, env: Environment) -> int:
         return code
 
     heading = folder.relative_to(env.cwd).as_posix()
-    env.out(f"{heading} (new): {reason}\n" if new else f"{heading}\n")
-    env.out(_listing("added", added))
-    env.out(_listing("left alone", left_alone))
-    env.out(_listing("held out", lines))
+    report = "".join(
+        [
+            f"{heading} (new): {reason}\n" if new else f"{heading}\n",
+            _listing("added", added),
+            _listing("left alone", left_alone),
+            _listing("held out", lines),
+        ]
+    )
+    env.out(report)
+
+    # One commit on a branch from main. The clone's main goes back to
+    # r49's main once the branch is pushed.
+    images = sum(1 for path in added if sends_labels(path))
+    title = f"{heading}: {images} image{'s' if images != 1 else ''} from a box"
+    _git(env, "add", "-A", "archives")
+    _git(env, "commit", "-q", "-m", title)
+    branch = f"r49-submit/{manifest.id}-{_git(env, 'rev-parse', '--short=12', 'HEAD').strip()}"
+    _git(env, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+    _git(env, "reset", "-q", "--hard", "origin/main")
+    template = env.cwd / TEMPLATE
+    body = f"```\n{report}```\n" + (f"\n{template.read_text()}" if template.exists() else "")
+    url = env.github.open_pull_request(branch, title, body)
+    env.out(f"Opened {url}\n")
+
+    if not env.github.wait_for_merge(url):
+        env.out(f"{url} waits for the maintainer. The next run cleans the box.\n")
+        return 0
+    env.out(f"{url} is merged.\n")
+    _git(env, "push", "-q", "origin", "--delete", branch, check=False)
+    _to_main(env)
+    _clean(box, env)
+    _follow(box, env)
     return 0
+
+
+def _git(env: Environment, *args: str, check: bool = True) -> str:
+    """Runs git in the clone and returns what it printed."""
+    done = subprocess.run(["git", *args], cwd=env.cwd, capture_output=True, text=True)
+    if check and done.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout
+
+
+def _to_main(env: Environment) -> None:
+    """Brings the clone, on main with nothing changed, to r49's main."""
+    if _git(env, "rev-parse", "--abbrev-ref", "HEAD").strip() != "main":
+        raise _Refused("refused: the clone is not on main.")
+    if _git(env, "status", "--porcelain"):
+        raise _Refused("refused: the clone has changes; commit or remove them.")
+    _git(env, "fetch", "-q", "origin", "main")
+    try:
+        _git(env, "merge", "-q", "--ff-only", "origin/main")
+    except RuntimeError:
+        raise _Refused("refused: the clone's main has commits r49's main does not hold.") from None
+
+
+def _main_images(env: Environment, id: str) -> dict[str, str]:
+    """The images under ``images/`` of r49 main's archive with ``id``, by
+    path, with the sha256 of their bytes."""
+    names = _git(env, "ls-tree", "-r", "--name-only", "origin/main", "--", "archives").splitlines()
+    for name in names:
+        parts = name.split("/")
+        if len(parts) != 4 or not parts[2].endswith(".r49") or parts[3] != "manifest.json":
+            continue
+        if r49.parse_manifest(_show(env, name)).id != id:
+            continue
+        folder = name.removesuffix("manifest.json")
+        return {
+            n.removeprefix(folder): hashlib.sha256(_show(env, n)).hexdigest()
+            for n in names
+            if n.startswith(f"{folder}images/") and not n.endswith(".json")
+        }
+    return {}
+
+
+def _show(env: Environment, path: str) -> bytes:
+    return subprocess.run(
+        ["git", "show", f"origin/main:{path}"], cwd=env.cwd, check=True, capture_output=True
+    ).stdout
+
+
+def _clean(box: _Box, env: Environment) -> None:
+    """Deletes from the box each image under ``images/`` that r49 main holds
+    with the same bytes, with its label file."""
+    listed = box.files()
+    manifest = r49.parse_manifest(box.read("manifest.json"))
+    held = _main_images(env, manifest.id)
+    gone = [p for p in listed if not p.endswith(".json") and p in held and held[p] == listed[p]]
+    if not gone:
+        return
+    etag = box.etag()
+    for path in gone:
+        if f"{path}.json" in listed:
+            box.delete(f"{path}.json", etag)
+        box.delete(path, etag)
+    env.out(_listing("deleted from the box", gone))
+
+
+def _follow(box: _Box, env: Environment) -> None:
+    stopped = box.follow_main()
+    if stopped is not None:
+        env.out(f"The box's copy of the corpus stays where it is: {stopped}\n")
 
 
 def _image(path: str, label: r49.LabelFile) -> r49.Image:
@@ -335,6 +491,56 @@ def _handle() -> str:
     return login.stdout.strip()
 
 
+class _GhGitHub:
+    """GitHub through ``gh``, in the clone."""
+
+    def __init__(self, cwd: Path) -> None:
+        self._cwd = cwd
+
+    def _gh(self, *args: str) -> str:
+        done = subprocess.run(["gh", *args], cwd=self._cwd, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise RuntimeError(f"gh {args[0]} {args[1]}: {done.stderr.strip()}")
+        return done.stdout
+
+    def open_pull_request(self, branch: str, title: str, body: str) -> str:
+        url = self._gh(
+            "pr", "create", "--head", branch, "--base", "main", "--title", title, "--body", body
+        ).strip()
+        self._gh("pr", "merge", url, "--auto", "--rebase")
+        return url
+
+    def wait_for_merge(self, url: str) -> bool:
+        while True:
+            view = cast(
+                dict[str, Any],
+                json.loads(
+                    self._gh("pr", "view", url, "--json", "state,reviewDecision,statusCheckRollup")
+                ),
+            )
+            if view["state"] == "MERGED":
+                return True
+            if view["state"] == "CLOSED":
+                raise RuntimeError(f"{url} was closed")
+            checks = cast(list[dict[str, Any]], view["statusCheckRollup"] or [])
+            pending = any(
+                c.get("status") not in (None, "COMPLETED")
+                or c.get("state") in ("PENDING", "EXPECTED")
+                for c in checks
+            )
+            failed = any(
+                c.get("conclusion") in ("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED")
+                or c.get("state") in ("FAILURE", "ERROR")
+                for c in checks
+            )
+            if checks and not pending:
+                if failed:
+                    raise RuntimeError(f"a check failed on {url}")
+                if view["reviewDecision"] == "REVIEW_REQUIRED":
+                    return False
+            time.sleep(15)
+
+
 def main() -> None:
     cwd = Path.cwd()
     env = Environment(
@@ -342,6 +548,7 @@ def main() -> None:
         handle=_handle,
         today=date.today,
         validator=["node", str(cwd / "tools/r49-validate/dist/cli.js")],
+        github=_GhGitHub(cwd),
         out=sys.stdout.write,
         err=sys.stderr.write,
     )

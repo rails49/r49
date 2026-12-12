@@ -74,13 +74,42 @@ def files_under(root: Path) -> dict[str, bytes]:
 
 
 class Box:
-    """A box's archive: a folder served at ``<address>/archive/``."""
+    """A box's archive: a folder served at ``<address>/archive/``, which
+    deletes as the service does, and counts the requests to bring its copy of
+    the corpus to ``main``."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.followed = 0
         folder = root
+        served = self
 
         class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                if self.path != "/live/corpus/main":
+                    self.send_error(404)
+                    return
+                served.followed += 1
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def do_DELETE(self) -> None:
+                path = folder / unquote(self.path.removeprefix("/live/archive/"))
+                etag = f'"{hashlib.sha256((folder / "manifest.json").read_bytes()).hexdigest()}"'
+                if "Origin" in self.headers:
+                    self.send_error(400)
+                elif "If-Match" not in self.headers:
+                    self.send_error(428)
+                elif self.headers["If-Match"] != etag:
+                    self.send_error(412)
+                elif not path.is_file():
+                    self.send_error(404)
+                else:
+                    path.unlink()
+                    self.send_response(204)
+                    self.end_headers()
+
             def do_GET(self) -> None:
                 if not self.path.startswith("/live/archive/"):
                     self.send_error(404)
@@ -103,6 +132,8 @@ class Box:
                     return
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
+                if path == "manifest.json":
+                    self.send_header("ETag", f'"{hashlib.sha256(body).hexdigest()}"')
                 self.end_headers()
                 self.wfile.write(body)
 
@@ -122,22 +153,66 @@ def box(tmp_path: Path) -> Iterator[Box]:
     served.server.server_close()
 
 
-def git(cwd: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout
+
+
+class GitHub:
+    """A stand-in for GitHub over the local bare remote. With ``merges`` it
+    merges each pull request by moving the remote's main to its branch."""
+
+    def __init__(self, remote: Path) -> None:
+        self.remote = remote
+        self.merges = True
+        self.opened: list[str] = []
+
+    def open_pull_request(self, branch: str, title: str, body: str) -> str:
+        self.opened.append(branch)
+        return f"https://github.example.org/r49/pull/{len(self.opened)}"
+
+    def merge(self) -> None:
+        git(self.remote, "update-ref", "refs/heads/main", f"refs/heads/{self.opened[-1]}")
+
+    def wait_for_merge(self, url: str) -> bool:
+        if self.merges:
+            self.merge()
+        return self.merges
 
 
 @pytest.fixture
-def clone(tmp_path: Path) -> Path:
-    """A clone of r49 with an empty corpus, committed."""
+def remote(tmp_path: Path) -> Path:
+    """r49 on GitHub: a local bare repository."""
+    root = tmp_path / "remote.git"
+    root.mkdir()
+    git(root, "init", "-q", "--bare", "-b", "main")
+    return root
+
+
+@pytest.fixture
+def github(remote: Path) -> GitHub:
+    return GitHub(remote)
+
+
+@pytest.fixture
+def clone(tmp_path: Path, remote: Path) -> Path:
+    """A clone of r49 with an empty corpus, whose origin is ``remote``."""
     root = tmp_path / "clone"
     write(root, {"archives/held-out.txt": b""})
+    git(root, "init", "-q", "-b", "main")
+    git(root, "config", "user.name", "t")
+    git(root, "config", "user.email", "t@example.org")
+    git(root, "remote", "add", "origin", str(remote))
     return root
 
 
 def commit(root: Path) -> None:
-    git(root, "init", "-q", "-b", "main")
-    git(root, "add", "-A")
-    git(root, "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "corpus")
+    """Commits the clone as it is, if it changed, and pushes it to r49's main."""
+    if git(root, "status", "--porcelain"):
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "corpus")
+        git(root, "push", "-q", "origin", "main")
 
 
 class Result:
@@ -145,7 +220,7 @@ class Result:
         self.code, self.out, self.err = code, out, err
 
 
-def submit(clone: Path, box: Box) -> Result:
+def submit(clone: Path, box: Box, github: GitHub) -> Result:
     """Commits the clone as it is, then runs the command in it as ``alice``."""
     commit(clone)
     out: list[str] = []
@@ -157,6 +232,7 @@ def submit(clone: Path, box: Box) -> Result:
             handle=lambda: "alice",
             today=lambda: TODAY,
             validator=["node", str(VALIDATOR)],
+            github=github,
             out=out.append,
             err=err.append,
         ),
@@ -164,7 +240,9 @@ def submit(clone: Path, box: Box) -> Result:
     return Result(code, "".join(out), "".join(err))
 
 
-def test_brings_the_labeled_complete_images_and_not_the_others(clone: Path, box: Box) -> None:
+def test_brings_the_labeled_complete_images_and_not_the_others(
+    clone: Path, box: Box, github: GitHub
+) -> None:
     write(
         box.root,
         {
@@ -181,7 +259,9 @@ def test_brings_the_labeled_complete_images_and_not_the_others(clone: Path, box:
         },
     )
 
-    result = submit(clone, box)
+    sent = files_under(box.root)
+
+    result = submit(clone, box, github)
 
     assert result.code == 0, result.err
     folder = clone / "archives/alice/bear-creek-western-2026-12-12.r49"
@@ -197,7 +277,11 @@ def test_brings_the_labeled_complete_images_and_not_the_others(clone: Path, box:
         "ref.jpg",
     ]
     for name, data in held.items():
-        assert data == (box.root / name).read_bytes()
+        assert data == sent[name]
+
+
+A = {"images/a.jpg": jpeg(1), "images/a.jpg.json": labels(True, 100)}
+"""One labeled-complete image, for a box that has something to submit."""
 
 
 def box_archive(box: Box, **files: bytes) -> None:
@@ -205,21 +289,25 @@ def box_archive(box: Box, **files: bytes) -> None:
     write(box.root, {"manifest.json": manifest(), "ref.jpg": jpeg(0), **files})
 
 
-def test_a_new_folder_holds_the_manifest_and_the_reference_image(clone: Path, box: Box) -> None:
-    box_archive(box)
+def test_a_new_folder_holds_the_manifest_and_the_reference_image(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    box_archive(box, **A)
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 0, result.err
     folder = clone / "archives/alice/bear-creek-western-2026-12-12.r49"
-    assert files_under(folder) == {"manifest.json": manifest(), "ref.jpg": jpeg(0)}
+    assert files_under(folder) == {"manifest.json": manifest(), "ref.jpg": jpeg(0), **A}
     assert result.out.startswith(
         "archives/alice/bear-creek-western-2026-12-12.r49 (new): "
         "no archive of Bear Creek & Western under archives/alice/\n"
     )
 
 
-def test_a_taken_name_ends_in_b_and_the_output_says_what_changed(clone: Path, box: Box) -> None:
+def test_a_taken_name_ends_in_b_and_the_output_says_what_changed(
+    clone: Path, box: Box, github: GitHub
+) -> None:
     write(
         clone,
         {
@@ -232,9 +320,9 @@ def test_a_taken_name_ends_in_b_and_the_output_says_what_changed(clone: Path, bo
             "archives/alice/bear-creek-western-2026-12-12.r49/ref.jpg": jpeg(9),
         },
     )
-    box_archive(box)
+    box_archive(box, **A)
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 0, result.err
     assert (clone / "archives/alice/bear-creek-western-2026-12-12b.r49/ref.jpg").exists()
@@ -258,7 +346,9 @@ def corpus_archive(clone: Path, **files: bytes) -> None:
     )
 
 
-def test_an_image_the_corpus_holds_is_left_alone_with_its_labels(clone: Path, box: Box) -> None:
+def test_an_image_main_holds_is_deleted_from_the_box_and_keeps_its_labels(
+    clone: Path, box: Box, github: GitHub
+) -> None:
     corpus_archive(clone, **{"images/a.jpg": jpeg(1), "images/a.jpg.json": labels(True, 100)})
     box_archive(
         box,
@@ -270,20 +360,23 @@ def test_an_image_the_corpus_holds_is_left_alone_with_its_labels(clone: Path, bo
         },
     )
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 0, result.err
     assert (clone / CORPUS / "images/a.jpg.json").read_bytes() == labels(True, 100)
     assert (clone / CORPUS / "images/b.jpg.json").read_bytes() == labels(True, 300)
-    assert result.out == (
+    assert result.out.startswith(
+        "deleted from the box (1)\n  images/a.jpg\n"
         f"{CORPUS}\n"
         "added (1)\n  images/b.jpg\n"
-        "left alone (2)\n  ref.jpg\n  images/a.jpg\n"
+        "left alone (1)\n  ref.jpg\n"
         "held out (0)\n"
     )
 
 
-def test_a_filename_with_other_bytes_stops_with_the_clone_unchanged(clone: Path, box: Box) -> None:
+def test_a_filename_with_other_bytes_stops_with_the_clone_unchanged(
+    clone: Path, box: Box, github: GitHub
+) -> None:
     corpus_archive(clone, **{"images/a.jpg": jpeg(1), "images/a.jpg.json": labels(True, 100)})
     box_archive(
         box,
@@ -296,7 +389,7 @@ def test_a_filename_with_other_bytes_stops_with_the_clone_unchanged(clone: Path,
     )
     before = files_under(clone)
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 1
     assert "images/a.jpg" in result.err
@@ -304,7 +397,7 @@ def test_a_filename_with_other_bytes_stops_with_the_clone_unchanged(clone: Path,
 
 
 def test_a_reference_image_another_archive_holds_comes_without_its_label_file(
-    clone: Path, box: Box
+    clone: Path, box: Box, github: GitHub
 ) -> None:
     write(
         clone,
@@ -314,28 +407,30 @@ def test_a_reference_image_another_archive_holds_comes_without_its_label_file(
             "archives/bob/other.r49/ref.jpg.json": labels(True, 100),
         },
     )
-    box_archive(box, **{"ref.jpg.json": labels(True, 100)})
+    box_archive(box, **{"ref.jpg.json": labels(True, 100)}, **A)
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 0, result.err
     folder = clone / "archives/alice/bear-creek-western-2026-12-12.r49"
-    assert sorted(files_under(folder)) == ["manifest.json", "ref.jpg"]
+    assert sorted(files_under(folder)) == [*sorted(A), "manifest.json", "ref.jpg"]
 
 
 def test_a_reference_image_no_other_archive_holds_comes_with_its_label_file(
-    clone: Path, box: Box
+    clone: Path, box: Box, github: GitHub
 ) -> None:
     box_archive(box, **{"ref.jpg.json": labels(True, 100)})
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 0, result.err
     folder = clone / "archives/alice/bear-creek-western-2026-12-12.r49"
     assert sorted(files_under(folder)) == ["manifest.json", "ref.jpg", "ref.jpg.json"]
 
 
-def test_every_fifth_placement_is_held_out_with_all_its_images(clone: Path, box: Box) -> None:
+def test_every_fifth_placement_is_held_out_with_all_its_images(
+    clone: Path, box: Box, github: GitHub
+) -> None:
     # Seven placements in the corpus, one image each, the fifth held out. A
     # placement is where the cars stand: here, one car at x = 100 k.
     old = {f"images/p{k}.jpg": jpeg(k) for k in range(1, 8)}
@@ -364,7 +459,7 @@ def test_every_fifth_placement_is_held_out_with_all_its_images(clone: Path, box:
         },
     )
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 0, result.err
     assert (clone / "archives/held-out.txt").read_text() == (
@@ -373,22 +468,25 @@ def test_every_fifth_placement_is_held_out_with_all_its_images(clone: Path, box:
         f"{ID}/images/n3b.jpg\n"
         f"{ID}/images/q5.jpg\n"
     )
-    assert result.out.endswith(
+    assert (
         f"held out (3)\n  {ID}/images/n3a.jpg\n  {ID}/images/n3b.jpg\n  {ID}/images/q5.jpg\n"
+        in result.out
     )
 
 
-def test_the_sensors_file_is_not_copied(clone: Path, box: Box) -> None:
+def test_the_sensors_file_is_not_copied(clone: Path, box: Box, github: GitHub) -> None:
     box_archive(box, **{"sensors.json": b'{"sensors": [{"id": "s1", "x": 1, "y": 2}]}'})
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 0, result.err
     folder = clone / "archives/alice/bear-creek-western-2026-12-12.r49"
     assert not (folder / "sensors.json").exists()
 
 
-def test_a_blocking_rule_stops_with_its_id_and_the_clone_unchanged(clone: Path, box: Box) -> None:
+def test_a_blocking_rule_stops_with_its_id_and_the_clone_unchanged(
+    clone: Path, box: Box, github: GitHub
+) -> None:
     unknown = dict(car(100), **{"class": "stock.spaceship"})
     box_archive(
         box,
@@ -401,9 +499,156 @@ def test_a_blocking_rule_stops_with_its_id_and_the_clone_unchanged(clone: Path, 
     )
     before = files_under(clone)
 
-    result = submit(clone, box)
+    result = submit(clone, box, github)
 
     assert result.code == 1
     assert "labels/class" in result.err
     assert files_under(clone) == before
     assert not (clone / "archives/alice").exists()
+
+
+NEW = "archives/alice/bear-creek-western-2026-12-12.r49"
+E = {"c": 500, "d": 700, "e": 900}
+"""Three more images, each a placement of its own, by the x of its car."""
+
+
+def new_images_on_the_box(box: Box) -> None:
+    """Two new labeled-complete images, one still being labeled, and a sensors file."""
+    box_archive(
+        box,
+        **{
+            "sensors.json": b'{"sensors": [{"id": "s1", "x": 1, "y": 2}]}',
+            "images/a.jpg": jpeg(1),
+            "images/a.jpg.json": labels(True, 100),
+            "images/b.jpg": jpeg(2),
+            "images/b.jpg.json": labels(True, 300),
+            "images/wip.jpg": jpeg(4),
+            "images/wip.jpg.json": labels(False, 500),
+        },
+    )
+
+
+def test_a_run_ends_with_a_pull_request_from_a_pushed_branch_of_one_commit(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    new_images_on_the_box(box)
+    # Five placements: the fifth, e.jpg, is held out.
+    write(box.root, {f"images/{n}.jpg.json": labels(True, x) for n, x in E.items()})
+    write(box.root, {f"images/{n}.jpg": jpeg(x) for n, x in E.items()})
+    github.merges = False
+    before = files_under(box.root)
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    [branch] = github.opened
+    assert git(remote, "rev-list", "--count", f"main..{branch}").strip() == "1"
+    assert git(remote, "diff", "--name-only", f"main..{branch}").splitlines() == [
+        f"{NEW}/images/a.jpg",
+        f"{NEW}/images/a.jpg.json",
+        f"{NEW}/images/b.jpg",
+        f"{NEW}/images/b.jpg.json",
+        f"{NEW}/images/c.jpg",
+        f"{NEW}/images/c.jpg.json",
+        f"{NEW}/images/d.jpg",
+        f"{NEW}/images/d.jpg.json",
+        f"{NEW}/images/e.jpg",
+        f"{NEW}/images/e.jpg.json",
+        f"{NEW}/manifest.json",
+        f"{NEW}/ref.jpg",
+        "archives/held-out.txt",
+    ]
+    assert git(remote, "show", f"{branch}:archives/held-out.txt") == f"{ID}/images/e.jpg\n"
+    assert result.out.endswith(
+        "https://github.example.org/r49/pull/1 waits for the maintainer. "
+        "The next run cleans the box.\n"
+    )
+    assert files_under(box.root) == before
+    assert box.followed == 0
+    # The clone is on main at r49's main, and holds none of it.
+    assert git(clone, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
+    assert not (clone / NEW).exists()
+
+
+def test_after_the_merge_the_box_deletes_what_was_merged_and_follows_main(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    new_images_on_the_box(box)
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert sorted(files_under(box.root)) == [
+        "images/wip.jpg",
+        "images/wip.jpg.json",
+        "manifest.json",
+        "ref.jpg",
+        "sensors.json",
+    ]
+    assert result.out.endswith(
+        "https://github.example.org/r49/pull/1 is merged.\n"
+        "deleted from the box (2)\n  images/a.jpg\n  images/b.jpg\n"
+    )
+    assert box.followed == 1
+    assert git(clone, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
+    assert (clone / NEW / "images/a.jpg").read_bytes() == jpeg(1)
+
+
+def test_a_second_run_after_the_merge_cleans_the_box_and_opens_no_pull_request(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    new_images_on_the_box(box)
+    github.merges = False
+    submit(clone, box, github)
+    github.merge()
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert len(github.opened) == 1
+    assert result.out == (
+        "deleted from the box (2)\n  images/a.jpg\n  images/b.jpg\n"
+        "Nothing on the box to submit.\n"
+    )
+    assert sorted(files_under(box.root)) == [
+        "images/wip.jpg",
+        "images/wip.jpg.json",
+        "manifest.json",
+        "ref.jpg",
+        "sensors.json",
+    ]
+    assert box.followed == 1
+
+
+def test_an_image_whose_bytes_differ_from_mains_is_not_deleted(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    corpus_archive(
+        clone,
+        **{
+            "images/a.jpg": jpeg(1),
+            "images/a.jpg.json": labels(True, 100),
+            "images/b.jpg": jpeg(2),
+            "images/b.jpg.json": labels(True, 300),
+        },
+    )
+    box_archive(
+        box,
+        **{
+            "images/a.jpg": jpeg(7),
+            "images/a.jpg.json": labels(True, 100),
+            "images/b.jpg": jpeg(2),
+            "images/b.jpg.json": labels(True, 300),
+        },
+    )
+
+    result = submit(clone, box, github)
+
+    assert result.code == 1
+    assert sorted(files_under(box.root)) == [
+        "images/a.jpg",
+        "images/a.jpg.json",
+        "manifest.json",
+        "ref.jpg",
+    ]
+    assert github.opened == []
