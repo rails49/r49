@@ -1,4 +1,13 @@
-import { R49Archive, R49Error, getDPT, getDPTResidual, type ImageMismatch } from '@rails49/r49';
+import {
+  R49Archive,
+  R49Error,
+  getDPT,
+  getDPTResidual,
+  type CarLabel,
+  type CheckedPoint,
+  type ImageMismatch,
+  type Sensor,
+} from '@rails49/r49';
 import { loadArchive, type ArchiveInput } from './validate.ts';
 
 /**
@@ -9,9 +18,19 @@ import { loadArchive, type ArchiveInput } from './validate.ts';
  * they agree on the archives contributors actually sent. `read.py` beside this
  * package writes Python's outcomes as JSON, and `r49-validate readers` compares
  * them with TypeScript's, one archive at a time: accept or reject, the format
- * rule on reject, DPT and residual within {@link READER_TOLERANCE}, and the
- * image mismatches on accept.
+ * rule on reject, and on accept DPT and residual within
+ * {@link READER_TOLERANCE}, the image mismatches, and what was read: the
+ * images in order, each with its labels, checked points and labeled complete,
+ * and the sensors.
  */
+
+/** One image as read: its path and its label file's content, `checked` empty when absent. */
+export interface ReadImage {
+  readonly filename: string;
+  readonly labeled_complete: boolean;
+  readonly labels: readonly CarLabel[];
+  readonly checked: readonly CheckedPoint[];
+}
 
 /** What one reader made of one archive. The shape `read.py` writes. */
 export interface ReaderOutcome {
@@ -24,6 +43,10 @@ export interface ReaderOutcome {
   readonly residual: number | null;
   /** On accept, what the archive reports under `images/missing` and `images/orphan`. */
   readonly imageMismatches: readonly ImageMismatch[];
+  /** On accept, every image in order of path; empty on reject. */
+  readonly images: readonly ReadImage[];
+  /** On accept, the sensors; empty on reject. */
+  readonly sensors: readonly Sensor[];
 }
 
 /** Absolute, on DPT and residual alike; the conformance cases' own tolerance. */
@@ -46,6 +69,8 @@ export async function readOutcome(input: ArchiveInput): Promise<ReaderOutcome> {
       dpt: null,
       residual: null,
       imageMismatches: [],
+      images: [],
+      sensors: [],
     };
   }
   const manifest = archive.getManifest();
@@ -56,7 +81,23 @@ export async function readOutcome(input: ArchiveInput): Promise<ReaderOutcome> {
     dpt: getDPT(manifest),
     residual: getDPTResidual(manifest),
     imageMismatches: archive.imageMismatches(),
+    images: archive.getImages().map(({ filename, labeled_complete, labels, checked }) => ({
+      filename,
+      labeled_complete,
+      labels,
+      checked: checked ?? [],
+    })),
+    sensors: archive.getSensors(),
   };
+}
+
+/** JSON with each object's keys sorted and absent keys left out, equal for equal values. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
 }
 
 /** Where two numbers that may each be null differ by more than the tolerance. */
@@ -72,6 +113,21 @@ function sortedMismatches(outcome: ReaderOutcome): string {
 
 function verdict(outcome: ReaderOutcome): string {
   return outcome.result === 'accept' ? 'accepts' : `rejects (${outcome.rule})`;
+}
+
+/**
+ * Where two readers read different images: the paths in order, or else each
+ * image whose content differs.
+ */
+function imageDisagreements(ts: ReaderOutcome, py: ReaderOutcome): string[] {
+  const [tsPaths, pyPaths] = [ts, py].map(o => JSON.stringify(o.images.map(i => i.filename)));
+  if (tsPaths !== pyPaths) return [`${ts.path}: images are ${tsPaths} in TypeScript, ${pyPaths} in Python`];
+  return ts.images.flatMap((image, i) => {
+    const [tsImage, pyImage] = [canonical(image), canonical(py.images[i])];
+    return tsImage === pyImage
+      ? []
+      : [`${ts.path}: ${image.filename} reads as ${tsImage} in TypeScript, ${pyImage} in Python`];
+  });
 }
 
 /** One line per archive the two readers disagree on, naming how; empty when they agree. */
@@ -106,6 +162,11 @@ export function readerDisagreements(
         lines.push(
           `${ts.path}: image mismatches are ${tsMismatches} in TypeScript, ${pyMismatches} in Python`
         );
+      }
+      lines.push(...imageDisagreements(ts, py));
+      const [tsSensors, pySensors] = [canonical(ts.sensors), canonical(py.sensors)];
+      if (tsSensors !== pySensors) {
+        lines.push(`${ts.path}: sensors are ${tsSensors} in TypeScript, ${pySensors} in Python`);
       }
     }
   }

@@ -2,5 +2,20 @@
   "description": "An image other than the reference image sits under images/, here in a folder of its own; its filename is its path from the archive's root.",
   "result": "accept",
   "dpt": null,
-  "residual": null
+  "residual": null,
+  "images": [
+    {
+      "filename": "frame.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    },
+    {
+      "filename": "images/shots/a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": []
 }

@@ -2,5 +2,34 @@
   "description": "Sensor ids and label ids are separate namespaces.",
   "result": "accept",
   "dpt": null,
-  "residual": null
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [
+        {
+          "id": "shared",
+          "class": "stock",
+          "p0": {
+            "x": 10,
+            "y": 20
+          },
+          "p1": {
+            "x": 110,
+            "y": 25
+          },
+          "provenance": "human"
+        }
+      ],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "shared",
+      "x": 1,
+      "y": 1
+    }
+  ]
 }

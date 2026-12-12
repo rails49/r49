@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ArchiveFiles, ImageMismatch, Point, Track } from '../src/index.ts';
+import type { ArchiveFiles, Image, ImageMismatch, Point, Sensor, Track } from '../src/index.ts';
 import {
   R49Archive,
   R49Error,
@@ -33,9 +33,14 @@ export type ArchiveExpected = { description?: string } & (
       residual?: number | null;
       tolerance?: number;
       image_mismatches?: ImageMismatch[];
+      images?: ReadImage[];
+      sensors?: Sensor[];
     }
   | { result: 'reject'; rule: string }
 );
+
+/** One image as read: its path and its label file's content, `checked` empty when absent. */
+export type ReadImage = Required<Image>;
 
 /** The `expected.json` of a case whose input is `track.json`. */
 export interface TrackExpected {
@@ -47,7 +52,14 @@ export interface TrackExpected {
 
 /** What this package made of a case's input. */
 export type Outcome =
-  | { result: 'accept'; dpt: number | null; residual: number | null; imageMismatches: ImageMismatch[] }
+  | {
+      result: 'accept';
+      dpt: number | null;
+      residual: number | null;
+      imageMismatches: ImageMismatch[];
+      /** What was read; null for a bare manifest, which holds no images or sensors. */
+      read: { images: ReadImage[]; sensors: Sensor[] } | null;
+    }
   | { result: 'reject'; rule: string };
 
 /** One case, read from its directory. */
@@ -97,7 +109,9 @@ const INPUT_FILE: Record<InputKind, string> = {
  * read from its folder on disk.
  */
 export async function judge(input: { kind: 'archive'; path: string } | { kind: 'manifest'; bytes: Uint8Array }): Promise<Outcome> {
-  return await judgeArchive(input.kind === 'archive' ? folderFiles(input.path) : wrapManifest(input.bytes));
+  if (input.kind === 'archive') return await judgeArchive(folderFiles(input.path));
+  const outcome = await judgeArchive(wrapManifest(input.bytes));
+  return outcome.result === 'accept' ? { ...outcome, read: null } : outcome;
 }
 
 /**
@@ -119,6 +133,10 @@ export async function judgeArchive(files: ArchiveFiles): Promise<Outcome> {
     dpt: getDPT(manifest),
     residual: getDPTResidual(manifest),
     imageMismatches: archive.imageMismatches(),
+    read: {
+      images: archive.getImages().map(image => ({ ...image, checked: image.checked ?? [] })),
+      sensors: archive.getSensors(),
+    },
   };
 }
 
@@ -153,6 +171,8 @@ function namedReference(bytes: Uint8Array): string | null {
  * agrees. A `dpt` or `residual` absent from `expected` is not checked; `null`
  * must be `null`; a number must be within `tolerance` of the outcome. The image
  * mismatches must be `image_mismatches`, in any order; absent, there are none.
+ * For an archive, what was read must be `images` and `sensors`, which an
+ * accepted archive's `expected.json` must hold.
  */
 export function disagreements(expected: ArchiveExpected, outcome: Outcome): string[] {
   if (expected.result !== outcome.result) {
@@ -182,7 +202,26 @@ export function disagreements(expected: ArchiveExpected, outcome: Outcome): stri
   const want = sortedMismatches(expected.image_mismatches ?? []);
   const got = sortedMismatches(outcome.imageMismatches);
   if (want !== got) found.push(`expected image mismatches ${want}, got ${got}`);
+  if (outcome.read !== null) {
+    for (const key of ['images', 'sensors'] as const) {
+      if (expected[key] === undefined) {
+        found.push(`an accepted archive's expected.json needs ${key}`);
+        continue;
+      }
+      const [wantRead, gotRead] = [canonical(expected[key]), canonical(outcome.read[key])];
+      if (wantRead !== gotRead) found.push(`expected ${key} ${wantRead}, got ${gotRead}`);
+    }
+  }
   return found;
+}
+
+/** JSON with each object's keys sorted, equal for equal values. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
 }
 
 function sortedMismatches(mismatches: readonly ImageMismatch[]): string {

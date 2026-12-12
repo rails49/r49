@@ -36,7 +36,16 @@ and `expected.json`, which for an archive or a manifest is:
   "tolerance": 1e-9,             // absolute; applies to dpt and residual when either is a number
   "image_mismatches": [          // accept only: what the archive reports; absent means none
     { "rule": "images/orphan", "filename": "notes.txt" }
-  ]
+  ],
+  "images": [                    // an accepted archive only: every image read, in order of path
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],              // each label as its label file holds it
+      "checked": []              // each checked point, with its reason if it has one
+    }
+  ],
+  "sensors": []                  // an accepted archive only: the sensors read
 }
 ```
 
@@ -48,7 +57,12 @@ A case **agrees** when:
   implementation's is null, and otherwise within `tolerance` of it. Absent
   means not checked;
 * on accept, the image mismatches the implementation reports are
-  `image_mismatches`, in any order, or none when it is absent.
+  `image_mismatches`, in any order, or none when it is absent;
+* for an accepted archive, the images the implementation reads are `images`,
+  in that order, and its sensors are `sensors`. An image with no label file
+  reads as not labeled complete, with no labels and no checked points. A key
+  absent from a label, a checked point or a sensor is absent from what was
+  read. Both are required.
 
 Cases assert rule ids, never message text: the id is the contract, the wording
 is not. Every format rule id has at least one case: a rejecting case, or for
@@ -96,15 +110,12 @@ and `nearest-*` for the nearest point on a track.
 `accept-written-by-typescript` is an archive `@rails49/r49`'s writer wrote,
 with that package's DPT and residual.
 `format-v5` is a frozen archive; it is never regenerated, and its
-[README](cases/format-v5/README.md) says why. `reject-version-4-archive` is the
-frozen version 4 archive rails49/occupancy wrote in August 2026, which every
-reader now refuses.
-The archive cases were zips until the zip form was deleted (rails49/r49#104).
-Each readable one was then unpacked into a folder, and the cases about a zip
-itself were removed. When version 5 replaced version 4 (rails49/r49#105), each
-case was rewritten in version 5. A case whose manifest held labels or sensors
-became an archive with label files or a sensors file, and the `reject-filename-*`
-cases moved to the manifest's `reference`.
+[README](cases/format-v5/README.md) says why. `reject-version-4-archive` is a
+version 4 archive rails49/occupancy wrote, which every reader refuses as
+`manifest/version`. Every other archive case is a folder in version 5; the
+`reject-filename-*` cases break the rule on the manifest's `reference`.
+`accept-symbolic-links` holds links that git keeps as links, to files and a
+folder in `linked/` beside the archive.
 
 The DPT and residual in the `fit-*` and `height-*` cases were computed from
 FORMAT.md § The calibration fit by an implementation separate from this

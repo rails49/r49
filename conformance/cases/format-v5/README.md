@@ -29,7 +29,7 @@ emits rather than a hand-typed specimen:
 * one sensor, with a name, in `sensors.json`
 * an archive-level `id`, minted when the v4 archive was written
 
-Its DPT and residual are in [`expected.json`](expected.json), which every
-implementation checks. What only the TypeScript package can check about it —
-its image bytes, its labels, its id surviving a save — is in
-`packages/r49/tests/format-fixture.test.ts`.
+Its DPT, residual, image, labels and sensor are in
+[`expected.json`](expected.json), which every implementation checks. What only
+the TypeScript package can check about it — its image bytes, its id surviving a
+save — is in `packages/r49/tests/format-fixture.test.ts`.

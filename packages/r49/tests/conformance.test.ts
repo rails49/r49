@@ -9,8 +9,8 @@ import { disagreements, judge, judgeArchive, readCases, trackDisagreements } fro
 
 /**
  * Every case in `conformance/cases/`, run through this package. Cases assert
- * an outcome — accept or reject, the rule id, DPT, residual and image
- * mismatches — and never a message: the id is the contract, the wording is not.
+ * an outcome — accept or reject, the rule id, DPT, residual, image mismatches,
+ * and for an archive the images and sensors read — and never a message: the id is the contract, the wording is not.
  * An archive case is read from its folder on disk through `folderFiles`.
  */
 
@@ -59,7 +59,8 @@ describe('conformance cases', () => {
 
 /**
  * The writer's side of the contract: whatever `save()` writes is an archive
- * every reader accepts, with the DPT and residual it was written with.
+ * every reader accepts, with the DPT, residual, images and sensors it was
+ * written with.
  */
 describe('archives the writer produces pass as cases', () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
@@ -114,12 +115,16 @@ describe('archives the writer produces pass as cases', () => {
       await build(archive);
       await archive.save();
       const manifest = archive.getManifest();
-      expect(
-        disagreements(
-          { result: 'accept', dpt: getDPT(manifest), residual: getDPTResidual(manifest), tolerance: 0 },
-          await judgeArchive(memoryFiles(files)),
-        ),
-      ).toEqual([]);
+      const images = archive.getImages().map(image => ({ ...image, checked: image.checked ?? [] }));
+      const expected = {
+        result: 'accept',
+        dpt: getDPT(manifest),
+        residual: getDPTResidual(manifest),
+        tolerance: 0,
+        images,
+        sensors: archive.getSensors(),
+      } as const;
+      expect(disagreements(expected, await judgeArchive(memoryFiles(files)))).toEqual([]);
     });
   }
 });

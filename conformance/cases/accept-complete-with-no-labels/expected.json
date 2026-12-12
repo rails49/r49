@@ -2,5 +2,14 @@
   "description": "An image labeled complete with no labels is an all-background sample.",
   "result": "accept",
   "dpt": null,
-  "residual": null
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": true,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": []
 }

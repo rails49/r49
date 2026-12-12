@@ -6,5 +6,7 @@
       "rule": "images/missing",
       "filename": ".a.jpg"
     }
-  ]
+  ],
+  "images": [],
+  "sensors": []
 }

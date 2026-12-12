@@ -3,7 +3,7 @@ import { expect } from '../../../scripts/test/expect.ts';
 import { fileURLToPath } from 'node:url';
 import { memoryFiles, type ArchiveFiles } from '@rails49/r49';
 import { folderFiles } from '@rails49/r49/folder';
-import { readerDisagreements, readOutcome, type ReaderOutcome } from '../src/readers.ts';
+import { readerDisagreements, readOutcome, type ReadImage, type ReaderOutcome } from '../src/readers.ts';
 
 // A conformance case, so the test does not depend on what the corpus holds.
 const CASE = 'conformance/cases/format-v5/archive.r49';
@@ -19,6 +19,16 @@ function withStray(files: ArchiveFiles): ArchiveFiles {
   };
 }
 
+const label = { id: 'a', class: 'stock', p0: { x: 1, y: 2 }, p1: { x: 3, y: 4 }, provenance: 'human' } as const;
+
+const image = (over: Partial<ReadImage> = {}): ReadImage => ({
+  filename: 'a.jpg',
+  labeled_complete: false,
+  labels: [label],
+  checked: [],
+  ...over,
+});
+
 const accept = (over: Partial<ReaderOutcome> = {}): ReaderOutcome => ({
   path: CASE,
   result: 'accept',
@@ -26,6 +36,8 @@ const accept = (over: Partial<ReaderOutcome> = {}): ReaderOutcome => ({
   dpt: 18,
   residual: 0.5,
   imageMismatches: [],
+  images: [image()],
+  sensors: [],
   ...over,
 });
 
@@ -38,6 +50,22 @@ describe('what the TypeScript package makes of an archive', () => {
     expect(outcome.residual).toBeCloseTo(5.3452, 3);
   });
 
+  it('holds the images it read, each with its labels, and the sensors', async () => {
+    const outcome = await readOutcome({ path: CASE, files: caseFiles() });
+    expect(outcome.images.map(i => [i.filename, i.labeled_complete, i.labels.length, i.checked])).toEqual([
+      ['frame.jpg', true, 2, []],
+    ]);
+    expect(outcome.images[0].labels[1]).toEqual({
+      id: 'label-corrected-1',
+      class: 'stock.loco.steam',
+      p0: { x: 500, y: 615 },
+      p1: { x: 760, y: 630 },
+      provenance: 'corrected',
+      proposed_by: 'fixture-model-v1',
+    });
+    expect(outcome.sensors).toEqual([{ id: 'sensor-fixture-1', x: 640, y: 500, name: 'siding 3' }]);
+  });
+
   it('rejects with the format rule broken, and no fit', async () => {
     const files = memoryFiles(new Map([['manifest.json', new TextEncoder().encode('{')]]));
     const outcome = await readOutcome({ path: 'archives/alice/bad.r49', files });
@@ -48,6 +76,8 @@ describe('what the TypeScript package makes of an archive', () => {
       dpt: null,
       residual: null,
       imageMismatches: [],
+      images: [],
+      sensors: [],
     });
   });
 
@@ -95,6 +125,31 @@ describe('comparing the two readers', () => {
     expect(readerDisagreements([typescript], [python])).toEqual([]);
     expect(readerDisagreements([accept({ imageMismatches: [orphan] })], [accept()])).toEqual([
       `${CASE}: image mismatches are ["images/orphan b.jpg"] in TypeScript, [] in Python`,
+    ]);
+  });
+
+  it('names images read in a different order or under different paths', () => {
+    const two = [image(), image({ filename: 'images/b.jpg' })];
+    expect(readerDisagreements([accept({ images: two })], [accept({ images: [...two].reverse() })])).toEqual([
+      `${CASE}: images are ["a.jpg","images/b.jpg"] in TypeScript, ["images/b.jpg","a.jpg"] in Python`,
+    ]);
+  });
+
+  it('names an image whose labels, checked points or labeled complete differ, keys in any order', () => {
+    const reordered = { provenance: 'human', p1: { y: 4, x: 3 }, p0: { x: 1, y: 2 }, class: 'stock', id: 'a' } as const;
+    expect(readerDisagreements([accept()], [accept({ images: [image({ labels: [reordered] })] })])).toEqual([]);
+    const checked = image({ checked: [{ x: 5, y: 6, reason: 'occluded' }] });
+    expect(readerDisagreements([accept()], [accept({ images: [checked] })])).toEqual([
+      `${CASE}: a.jpg reads as {"checked":[],"filename":"a.jpg","labeled_complete":false,"labels":[{"class":"stock","id":"a","p0":{"x":1,"y":2},"p1":{"x":3,"y":4},"provenance":"human"}]} in TypeScript, ` +
+        `{"checked":[{"reason":"occluded","x":5,"y":6}],"filename":"a.jpg","labeled_complete":false,"labels":[{"class":"stock","id":"a","p0":{"x":1,"y":2},"p1":{"x":3,"y":4},"provenance":"human"}]} in Python`,
+    ]);
+    expect(readerDisagreements([accept()], [accept({ images: [image({ labeled_complete: true })] })])).toHaveLength(1);
+  });
+
+  it('names sensors that differ', () => {
+    const sensor = { id: 's1', x: 1, y: 2 };
+    expect(readerDisagreements([accept({ sensors: [sensor] })], [accept()])).toEqual([
+      `${CASE}: sensors are [{"id":"s1","x":1,"y":2}] in TypeScript, [] in Python`,
     ]);
   });
 
