@@ -16,12 +16,15 @@ function entriesOf(list: string): string[] {
   return lines;
 }
 
-/** The archive id and the path an entry names. */
-function parse(entry: string): { id: string; filename: string } {
+/** What an entry names: an archive's id and an image's path from its root. */
+interface HeldOutImage {
+  readonly id: string;
+  readonly path: string;
+}
+
+function parse(entry: string): HeldOutImage {
   const slash = entry.indexOf('/');
-  return slash === -1
-    ? { id: entry, filename: '' }
-    : { id: entry.slice(0, slash), filename: entry.slice(slash + 1) };
+  return slash === -1 ? { id: entry, path: '' } : { id: entry.slice(0, slash), path: entry.slice(slash + 1) };
 }
 
 /**
@@ -39,19 +42,19 @@ function parse(entry: string): { id: string; filename: string } {
  */
 export function checkHeldOut(
   list: string,
-  corpus: readonly Pick<Contents, 'id' | 'images'>[],
+  corpus: readonly Pick<Contents, 'id' | 'hashes'>[],
   before: string | null = null
 ): Finding[] {
-  const holds = ({ id, filename }: { id: string; filename: string }) =>
-    corpus.some(c => c.id === id && c.images.has(filename));
+  const holds = ({ id, path }: HeldOutImage) => corpus.some(c => c.id === id && c.hashes.has(path));
 
   const findings: Finding[] = [];
   const entries = entriesOf(list);
   entries.forEach((entry, i) => {
-    const { id, filename } = parse(entry);
+    const image = parse(entry);
+    const { id, path } = image;
     let why: string | null = null;
     if (!corpus.some(c => c.id === id)) why = `no archive in the corpus has the id "${id}"`;
-    else if (!holds({ id, filename })) why = `archive ${id} holds no image "${filename}"`;
+    else if (!holds(image)) why = `archive ${id} holds no image "${path}"`;
     if (why !== null) {
       findings.push({
         code: 'held-out/image',

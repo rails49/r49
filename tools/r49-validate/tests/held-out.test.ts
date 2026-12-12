@@ -3,8 +3,8 @@ import { expect } from '../../../scripts/test/expect.ts';
 import { checkHeldOut } from '../src/held-out.ts';
 
 const corpus = [
-  { id: 'west', images: new Map([['a.jpg', 'h1'], ['b.jpg', 'h2']]) },
-  { id: 'east', images: new Map([['c.jpg', 'h3']]) },
+  { id: 'west', hashes: new Map([['a.jpg', 'h1'], ['b.jpg', 'h2']]) },
+  { id: 'east', hashes: new Map([['c.jpg', 'h3']]) },
 ];
 
 const codes = (findings: readonly { code: string }[]) => findings.map(f => f.code);
@@ -36,7 +36,7 @@ describe('the held-out list', () => {
 
   describe('against the list before the change', () => {
     const before = 'west/a.jpg\neast/c.jpg\n';
-    const withoutA = [{ id: 'west', images: new Map([['b.jpg', 'h2']]) }, corpus[1]];
+    const withoutA = [{ id: 'west', hashes: new Map([['b.jpg', 'h2']]) }, corpus[1]];
 
     it('accepts a removed image whose line goes in the same change', () => {
       expect(checkHeldOut('east/c.jpg\n', withoutA, before)).toEqual([]);

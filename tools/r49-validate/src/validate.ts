@@ -72,22 +72,24 @@ export interface Contents {
   readonly path: string;
   readonly id: string;
   readonly manifest: ManifestData;
-  readonly labeled: readonly Image[];
-  readonly images: ReadonlyMap<string, string>;
+  /** Every image, in order of path, each with its labels. */
+  readonly images: readonly Image[];
+  /** The SHA-256 of each image's bytes, by filename. */
+  readonly hashes: ReadonlyMap<string, string>;
   /** Whether the reference image has a label file. */
   readonly labeledReference: boolean;
 }
 
 async function contentsOf(path: string, archive: R49Archive): Promise<Contents> {
   const manifest = archive.getManifest();
-  const labeled = archive.getImages();
-  const images = new Map<string, string>();
-  for (const image of labeled) {
+  const images = archive.getImages();
+  const hashes = new Map<string, string>();
+  for (const image of images) {
     const bytes = await archive.getImage(image.filename);
-    if (bytes) images.set(image.filename, createHash('sha256').update(bytes).digest('hex'));
+    if (bytes) hashes.set(image.filename, createHash('sha256').update(bytes).digest('hex'));
   }
   const labeledReference = archive.listEntries().includes(`${manifest.reference}.json`);
-  return { path, id: manifest.id, manifest, labeled, images, labeledReference };
+  return { path, id: manifest.id, manifest, images, hashes, labeledReference };
 }
 
 /** The contents of an archive that is not a submission, or `null` for one that will not open. */
@@ -346,7 +348,7 @@ function duplicateImages(
 
   const places = new Map<string, Place[]>();
   for (const archive of [...submitted, ...corpus]) {
-    for (const [filename, hash] of archive.images) {
+    for (const [filename, hash] of archive.hashes) {
       places.set(hash, [...(places.get(hash) ?? []), { archive, filename }]);
     }
   }
@@ -354,7 +356,7 @@ function duplicateImages(
   const byPath = new Map<string, Finding[]>();
   for (const archive of submitted) {
     const findings: Finding[] = [];
-    for (const [filename, hash] of archive.images) {
+    for (const [filename, hash] of archive.hashes) {
       const here: Place = { archive, filename };
       const others = places.get(hash)!.filter(p => !(p.archive === archive && p.filename === filename));
       const shared = isReference(here)
@@ -422,7 +424,7 @@ function compareWithBase(
   const errors: Finding[] = [];
   const reference = submitted.manifest.reference;
   const earlierReference = earlier.manifest.reference;
-  if (submitted.images.get(reference) !== earlier.images.get(earlierReference)) {
+  if (submitted.hashes.get(reference) !== earlier.hashes.get(earlierReference)) {
     errors.push({
       code: 'images/reference',
       message:
@@ -432,9 +434,9 @@ function compareWithBase(
     });
   }
 
-  const before = new Map(earlier.labeled.map(img => [img.filename, img]));
-  const after = new Map(submitted.labeled.map(img => [img.filename, img]));
-  const afterByHash = new Map([...submitted.images].map(([filename, hash]) => [hash, filename]));
+  const before = new Map(earlier.images.map(img => [img.filename, img]));
+  const after = new Map(submitted.images.map(img => [img.filename, img]));
+  const afterByHash = new Map([...submitted.hashes].map(([filename, hash]) => [hash, filename]));
 
   const kept: [Image, Image][] = [];
   const removed: string[] = [];
@@ -443,11 +445,11 @@ function compareWithBase(
   const accounted = new Set<string>();
 
   for (const [filename, old] of before) {
-    const hash = earlier.images.get(filename);
+    const hash = earlier.hashes.get(filename);
     const same = after.get(filename);
     if (same !== undefined) {
       accounted.add(filename);
-      if (hash !== undefined && submitted.images.get(filename) !== hash) replaced.push(filename);
+      if (hash !== undefined && submitted.hashes.get(filename) !== hash) replaced.push(filename);
       else kept.push([old, same]);
       continue;
     }
