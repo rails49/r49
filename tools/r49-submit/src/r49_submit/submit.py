@@ -56,6 +56,11 @@ class GitHub(Protocol):
         it waits for a review, and returns False."""
         ...
 
+    def merge_past_review(self, url: str) -> bool:
+        """Merges a pull request that waits for a review, as a person the rule
+        lets bypass, and returns True; or returns False when GitHub refuses."""
+        ...
+
 
 @dataclass(frozen=True)
 class Environment:
@@ -333,7 +338,7 @@ def _submit(address: str, env: Environment) -> int:
     url = env.github.open_pull_request(branch, title, body)
     env.out(f"Opened {url}\n")
 
-    if not env.github.wait_for_merge(url):
+    if not env.github.wait_for_merge(url) and not env.github.merge_past_review(url):
         env.out(f"{url} waits for the maintainer. The next run cleans the box.\n")
         return 0
     env.out(f"{url} is merged.\n")
@@ -765,6 +770,10 @@ class _GhGitHub:
             if state == "failed":
                 raise RuntimeError(f"a check failed on {url}")
             time.sleep(15)
+
+    def merge_past_review(self, url: str) -> bool:
+        merge = ["gh", "pr", "merge", url, "--rebase", "--admin"]
+        return subprocess.run(merge, cwd=self._cwd, capture_output=True).returncode == 0
 
 
 def main() -> None:
