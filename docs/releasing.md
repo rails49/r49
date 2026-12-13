@@ -16,7 +16,9 @@ follow semver and are separate from the format version.
    ```
 
 The last job, `bump`, runs [`scripts/bump.sh`](../scripts/bump.sh) on a clone
-of the one repository, `rails49/rails49`. It moves both packages to `X.Y.Z`
+of the one repository, `rails49/rails49`, which
+[`docs/PINS.md`](https://github.com/rails49/rails49/blob/main/docs/PINS.md)
+lists. It moves both packages to `X.Y.Z`
 with that repository's `scripts/r49_pin.py move`, pushes the branch
 `r49/bump`, and opens the pull request from it, or updates the one already
 open. The pull request merges itself when its `gate` check is green. A version
