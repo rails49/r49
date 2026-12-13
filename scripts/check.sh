@@ -5,7 +5,8 @@
 # scripts/convert-v4.py; r49-validate's tests; r49-submit's ruff, black,
 # pyright and tests; the check that every Markdown link goes somewhere; the
 # two packages' one version, and their conformance cases run as installed;
-# the comparison of the two packages over the corpus; and r49-validate itself
+# the comparison of the two packages over the corpus; the release's bump
+# command against a checkout; and r49-validate itself
 # over CONTRIBUTING.md's capture table, every corpus archive and the held-out
 # list.
 # `r49-validate list` names the corpus.
@@ -74,6 +75,9 @@ if [ ${#corpus[@]} -gt 0 ]; then
     "${corpus[@]}" > "$python"
   "${validate[@]}" readers --python "$python" "${corpus[@]}"
 fi
+
+# The release's last step, the bump pull request in the one repository.
+./scripts/bump.test.sh
 
 # The validator: the capture table, then the corpus, then the held-out list.
 "${validate[@]}" guidance --check CONTRIBUTING.md
