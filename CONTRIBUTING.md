@@ -105,9 +105,10 @@ uv run --project tools/r49-submit r49-submit http://box/live
 It submits the images you marked labeled complete, with their label files and
 the reference image, and the review fixes you made on the box, in one pull
 request with merge on green turned on. After the merge it deletes from the box
-what was merged. An image you are still labeling stays on the box. When the
-pull request waits for the maintainer, the command says so and ends; run it
-again after the merge and it cleans the box.
+what was merged. An image you are still labeling stays on the box. A pull
+request from anyone but the maintainer merges only after the maintainer
+approves it. When the pull request waits for the maintainer, the command says
+so and ends; run it again after the merge and it cleans the box.
 [`tools/r49-submit`](tools/r49-submit/README.md) describes each step.
 
 A box whose occupancy service keeps a copy of the corpus lets you fix labels,
