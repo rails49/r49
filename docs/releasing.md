@@ -1,8 +1,9 @@
 # Releasing the packages
 
 A tag `vX.Y.Z` on `main` publishes `@rails49/r49` to npm and `rails49-r49` to
-PyPI with version `X.Y.Z`, then makes a GitHub Release with generated notes.
-Package versions follow semver and are separate from the format version.
+PyPI with version `X.Y.Z`, makes a GitHub Release with generated notes, and
+opens the pull request that moves the one repository's pin. Package versions
+follow semver and are separate from the format version.
 
 1. In a pull request, set the same version in `packages/r49/package.json` and
    `packages/r49-py/pyproject.toml`. The gate fails if they differ.
@@ -14,10 +15,19 @@ Package versions follow semver and are separate from the format version.
    git push origin vX.Y.Z
    ```
 
-After the tag, a bump PR moves r49's pin in each repository that
-[`docs/PINS.md`](https://github.com/rails49/.github/blob/main/docs/PINS.md)
-lists, and merges itself on a green gate. The next installation release
-carries it to the box.
+The last job, `bump`, runs [`scripts/bump.sh`](../scripts/bump.sh) on a clone
+of the one repository, `rails49/rails49`. It moves both packages to `X.Y.Z`
+with that repository's `scripts/r49_pin.py move`, pushes the branch
+`r49/bump`, and opens the pull request from it, or updates the one already
+open. The pull request merges itself when its `gate` check is green. A version
+the one repository already pins opens none. The next installation release
+carries the new pin to the box.
+
+The job acts as the release App. The repository variable `LOOK_APP_CLIENT_ID`
+holds the App's client ID and the secret `LOOK_APP_KEY` its private key. The
+App needs write access to the contents and pull requests of `rails49/rails49`.
+If the job fails, for example because a registry does not yet serve the new
+version, re-run it.
 
 The [release workflow](../.github/workflows/release.yml) publishes nothing for a
 tag that is not `vX.Y.Z`, not on `main`, or not the packages' version. It

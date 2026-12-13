@@ -1,6 +1,7 @@
 # A pushed tag vX.Y.Z publishes @rails49/r49 to npm and rails49-r49 to PyPI
-# through trusted publishing, then makes a GitHub Release. The steps a person
-# takes are in docs/releasing.md.
+# through trusted publishing, makes a GitHub Release, and opens the pull
+# request that moves the one repository's pin. The steps a person takes are in
+# docs/releasing.md.
 name: release
 
 on:
@@ -116,3 +117,43 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+
+  # The last step: the pull request that moves the r49 pin of the one
+  # repository, rails49/rails49, to this release. It merges itself when the
+  # gate is green. The token is the release App's, so the pull request's
+  # checks run.
+  bump:
+    needs: github-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The one repository's lockfiles are locked again with its own pnpm,
+      # through corepack, and uv.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: "0.12.6"
+
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.LOOK_APP_CLIENT_ID }}
+          private-key: ${{ secrets.LOOK_APP_KEY }}
+          owner: rails49
+          repositories: rails49
+
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+        run: |
+          id=$(gh api "/users/${SLUG}[bot]" --jq .id)
+          git config --global user.name "${SLUG}[bot]"
+          git config --global user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
+          corepack enable
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/rails49/rails49" "$RUNNER_TEMP/rails49"
+          ./scripts/bump.sh "$RUNNER_TEMP/rails49" "${GITHUB_REF_NAME#v}"
