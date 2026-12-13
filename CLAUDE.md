@@ -2,6 +2,9 @@
 
 gate: ./scripts/check.sh
 
+A pull request merges once its `ci` check is green, with
+`gh pr merge --rebase --admin`.
+
 ## Agent skills
 
 The rules every rails49 repository shares are the organisation's

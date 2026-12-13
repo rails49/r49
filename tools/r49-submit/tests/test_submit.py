@@ -212,14 +212,19 @@ def git(cwd: Path, *args: str) -> str:
 
 class GitHub:
     """A stand-in for GitHub over the local bare remote. With ``merges`` it
-    merges each pull request by moving the remote's main to its branch. A pull
-    request is open until it is merged."""
+    merges each pull request by moving the remote's main to its branch;
+    without, the pull request waits for a review, and ``bypass`` says whether
+    the person may merge it past the review. With ``fails`` a check fails. A
+    pull request is open until it is merged."""
 
     def __init__(self, remote: Path) -> None:
         self.remote = remote
         self.merges = True
+        self.fails = False
+        self.bypass = False
         self.opened: list[str] = []
         self.merged: set[str] = set()
+        self.admin_merges: list[str] = []
 
     def url(self, branch: str) -> str:
         return f"https://github.example.org/r49/pull/{self.opened.index(branch) + 1}"
@@ -236,9 +241,17 @@ class GitHub:
         self.merged.add(self.opened[-1])
 
     def wait_for_merge(self, url: str) -> bool:
+        if self.fails:
+            raise RuntimeError(f"a check failed on {url}")
         if self.merges:
             self.merge()
         return self.merges
+
+    def merge_past_review(self, url: str) -> bool:
+        self.admin_merges.append(url)
+        if self.bypass:
+            self.merge()
+        return self.bypass
 
 
 @pytest.fixture
@@ -631,6 +644,7 @@ def test_a_run_ends_with_a_pull_request_from_a_pushed_branch_of_one_commit(
         "https://github.example.org/r49/pull/1 waits for the maintainer. "
         "The next run cleans the box.\n"
     )
+    assert github.admin_merges == ["https://github.example.org/r49/pull/1"]
     assert files_under(box.root) == before
     assert box.followed == 0
     # The clone is on main at r49's main, and holds none of it.
@@ -660,6 +674,41 @@ def test_after_the_merge_the_box_deletes_what_was_merged_and_follows_main(
     assert box.followed == 1
     assert git(clone, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
     assert (clone / NEW / "images/a.jpg").read_bytes() == jpeg(1)
+    assert github.admin_merges == []
+
+
+def test_a_failed_check_ends_the_run_with_no_merge_and_nothing_deleted(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    new_images_on_the_box(box)
+    github.fails = True
+    github.bypass = True
+    before = files_under(box.root)
+
+    with pytest.raises(RuntimeError, match="a check failed"):
+        submit(clone, box, github)
+
+    assert github.admin_merges == []
+    assert files_under(box.root) == before
+
+
+def test_a_pull_request_that_waits_for_a_review_merges_for_a_person_who_can_bypass(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    new_images_on_the_box(box)
+    github.merges = False
+    github.bypass = True
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert github.admin_merges == ["https://github.example.org/r49/pull/1"]
+    assert result.out.endswith(
+        "https://github.example.org/r49/pull/1 is merged.\n"
+        "deleted from the box (2)\n  images/a.jpg\n  images/b.jpg\n"
+    )
+    assert box.followed == 1
+    assert git(clone, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
 
 
 def test_a_second_run_after_the_merge_cleans_the_box_and_opens_no_pull_request(
