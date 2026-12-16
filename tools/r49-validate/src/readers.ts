@@ -5,6 +5,7 @@ import {
   getDPTResidual,
   type CarLabel,
   type CheckedPoint,
+  type ExclusionZone,
   type ImageMismatch,
   type Sensor,
 } from '@rails49/r49';
@@ -21,7 +22,7 @@ import { loadArchive, type ArchiveInput } from './validate.ts';
  * rule on reject, and on accept DPT and residual within
  * {@link READER_TOLERANCE}, the image mismatches, and what was read: the
  * images in order, each with its labels, checked points and labeled complete,
- * and the sensors.
+ * the sensors and the exclusion zones.
  */
 
 /** One image as read: its path and its label file's content, `checked` empty when absent. */
@@ -47,6 +48,8 @@ export interface ReaderOutcome {
   readonly images: readonly ReadImage[];
   /** On accept, the sensors; empty on reject. */
   readonly sensors: readonly Sensor[];
+  /** On accept, the exclusion zones; empty on reject. */
+  readonly exclusionZones: readonly ExclusionZone[];
 }
 
 /** Absolute, on DPT and residual alike; the conformance cases' own tolerance. */
@@ -71,6 +74,7 @@ export async function readOutcome(input: ArchiveInput): Promise<ReaderOutcome> {
       imageMismatches: [],
       images: [],
       sensors: [],
+      exclusionZones: [],
     };
   }
   const manifest = archive.getManifest();
@@ -88,6 +92,7 @@ export async function readOutcome(input: ArchiveInput): Promise<ReaderOutcome> {
       checked: checked ?? [],
     })),
     sensors: archive.getSensors(),
+    exclusionZones: manifest.layout.exclusion_zones ?? [],
   };
 }
 
@@ -167,6 +172,10 @@ export function readerDisagreements(
       const [tsSensors, pySensors] = [canonical(ts.sensors), canonical(py.sensors)];
       if (tsSensors !== pySensors) {
         lines.push(`${ts.path}: sensors are ${tsSensors} in TypeScript, ${pySensors} in Python`);
+      }
+      const [tsZones, pyZones] = [canonical(ts.exclusionZones), canonical(py.exclusionZones)];
+      if (tsZones !== pyZones) {
+        lines.push(`${ts.path}: exclusion zones are ${tsZones} in TypeScript, ${pyZones} in Python`);
       }
     }
   }
