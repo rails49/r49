@@ -8,6 +8,7 @@ import {
   type ManifestData,
   type Image,
   type Sensor,
+  type Block,
 } from './manifest.schema.ts';
 
 const MANIFEST_FILE = 'manifest.json';
@@ -106,6 +107,7 @@ export class R49Archive {
   private readonly files: ArchiveFiles;
   private manifest: ManifestData | null = null;
   private sensors: Sensor[] = [];
+  private blocks: Block[] = [];
   /** Every image held, stored or added, by filename. */
   private images = new Map<string, Image>();
   /** The files the store holds, as of the last read or save, dot paths left out. */
@@ -148,9 +150,10 @@ export class R49Archive {
     archive.stored = new Set((await files.list()).filter(name => !isDotPath(name)));
 
     if (archive.stored.has(SENSORS_FILE)) {
-      const sensors = await archive.readJson(SENSORS_FILE);
-      archive.sensors = parseSensorsFile(sensors).sensors;
-      archive.written.set(SENSORS_FILE, text({ sensors: archive.sensors }));
+      const file = parseSensorsFile(await archive.readJson(SENSORS_FILE));
+      archive.sensors = file.sensors;
+      archive.blocks = file.blocks ?? [];
+      archive.written.set(SENSORS_FILE, archive.sensorsText());
     }
     for (const name of [...archive.stored].sort()) {
       if (!archive.isImage(name)) continue;
@@ -212,13 +215,24 @@ export class R49Archive {
   }
 
   /**
-   * Replaces the sensors, validating them first.
+   * The layout's blocks, from `sensors.json`; empty when there are none. The
+   * array is live — mutating it changes what {@link save} writes.
+   */
+  getBlocks(): Block[] {
+    return this.blocks;
+  }
+
+  /**
+   * Replaces the sensors, and the blocks when given, validating them together
+   * first: each block's sensors `<name>.A` and `<name>.B` must be in `sensors`.
    *
    * @throws An {@link R49Error} naming `manifest/unknown-key`,
-   *         `manifest/duplicate-id` or `manifest/schema`.
+   *         `manifest/duplicate-id`, `manifest/block` or `manifest/schema`.
    */
-  setSensors(sensors: Sensor[]): void {
-    this.sensors = parseSensorsFile({ sensors }).sensors;
+  setSensors(sensors: Sensor[], blocks: Block[] = this.blocks): void {
+    const file = parseSensorsFile({ sensors, blocks });
+    this.sensors = file.sensors;
+    this.blocks = file.blocks ?? [];
   }
 
   /**
@@ -337,7 +351,7 @@ export class R49Archive {
    * file {@link removeImage} removed and its label file, one at a time. An
    * image with no label file gets one only once it has a label, a checked
    * point or is labeled complete. `sensors.json` is removed when there are no
-   * sensors.
+   * sensors, and holds `blocks` only when there are blocks.
    *
    * It takes the archive as it stands when called; an edit made during the
    * call stays unwritten for the next call. An image written is no longer held
@@ -356,7 +370,7 @@ export class R49Archive {
       const changed = this.written.has(name) ? this.written.get(name) !== content : !noLabels(image);
       return changed ? [{ name, content }] : [];
     });
-    const sensors = this.sensors.length > 0 ? text({ sensors: this.sensors }) : null;
+    const sensors = this.sensors.length > 0 ? this.sensorsText() : null;
     const removed = [...this.removed];
 
     for (const [name, bytes] of added) {
@@ -378,6 +392,11 @@ export class R49Archive {
       }
       this.removed.delete(name);
     }
+  }
+
+  /** `sensors.json` as written. */
+  private sensorsText(): string {
+    return text(this.blocks.length > 0 ? { sensors: this.sensors, blocks: this.blocks } : { sensors: this.sensors });
   }
 
   private async writeJson(name: string, content: string): Promise<void> {

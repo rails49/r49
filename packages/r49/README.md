@@ -47,7 +47,7 @@ Installed with `npm install @rails49/r49`.
 ## Example
 
 ```typescript
-import { R49Archive, getDPT, inExclusionZone } from '@rails49/r49';
+import { R49Archive, blockLength, getDPT, inExclusionZone } from '@rails49/r49';
 import { folderFiles } from '@rails49/r49/folder';
 import fs from 'node:fs';
 
@@ -65,6 +65,14 @@ for (const image of archive.getImages()) console.log(image.filename, image.label
 // Whether a point is in one of the layout's exclusion zones
 inExclusionZone(manifest.layout.exclusion_zones ?? [], { x: 640, y: 500 });
 
+// Each block's length in whole mm at the reference height, or the reason there
+// is none: 'not-calibrated' or 'not-on-one-track'
+const sensors = archive.getSensors();
+const at = (id: string) => sensors.find(sensor => sensor.id === id)!;
+for (const { name } of archive.getBlocks()) {
+  console.log(name, blockLength(manifest, at(`${name}.A`), at(`${name}.B`)));
+}
+
 // Modify, then write back
 archive.getImages()[0].labeled_complete = true;
 archive.getSensors().push({ id: 's1', x: 640, y: 500 });
@@ -72,10 +80,13 @@ await archive.addImage('images/new-shot.jpg', fs.readFileSync('new-shot.jpg'));
 await archive.save();
 ```
 
-The manifest from `getManifest()`, the sensors from `getSensors()` and the
-images from `getImages()` are live — mutating them changes what `save()`
-writes. `setManifest()` and `setSensors()` re-validate, so use them when
-replacing either wholesale. An image is the reference image the manifest
+The manifest from `getManifest()`, the sensors from `getSensors()`, the blocks
+from `getBlocks()` and the images from `getImages()` are live — mutating them
+changes what `save()` writes. `setManifest()` and `setSensors()` re-validate,
+so use them when replacing either wholesale. `setSensors(sensors, blocks)`
+replaces the sensors and the blocks together, and `setSensors(sensors)` keeps
+the blocks; either refuses a block whose sensors `<name>.A` and `<name>.B` are
+not both among the sensors. An image is the reference image the manifest
 names, or a file under `images/`; `addImage` throws an `Error` for any other
 name.
 

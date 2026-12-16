@@ -14,6 +14,7 @@ export const {
   FORMAT_RULES,
   R49Archive,
   R49Error,
+  blockLength,
   getDPT,
   getDPTResidual,
   headingAt,

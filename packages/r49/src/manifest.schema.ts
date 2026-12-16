@@ -515,13 +515,33 @@ const LabelFileSchema = z
   })
   .strict();
 
+// A block: its sensors are the two whose ids are `<name>.A` and `<name>.B`.
+const BlockSchema = z
+  .object({
+    name: z.string().min(1),
+  })
+  .strict();
+
+/** Whether every block's two sensors are in `sensors`, and no two blocks share a name. */
+function blocksHold({ sensors, blocks = [] }: { sensors: readonly Sensor[]; blocks?: readonly Block[] }): boolean {
+  const ids = new Set(sensors.map(sensor => sensor.id));
+  const names = blocks.map(block => block.name);
+  return new Set(names).size === names.length && names.every(name => ids.has(`${name}.A`) && ids.has(`${name}.B`));
+}
+
 // The sensors file, `sensors.json` at the archive's root.
 const SensorsFileSchema = z
   .object({
     /** Per **layout**, not per image: placing one answers for every frame. */
     sensors: z.array(SensorSchema).refine(sensorIds.check, sensorIds.options),
+    /** Undefined when the file has none, which FORMAT.md reads as []. */
+    blocks: z.array(BlockSchema).optional(),
   })
-  .strict();
+  .strict()
+  .refine(blocksHold, {
+    message: "a block's sensor <name>.A or <name>.B is not in the sensors file, or two blocks share a name",
+    params: { rule: 'manifest/block' satisfies FormatRule },
+  });
 
 const LayoutSchema = z
   .object({
@@ -701,6 +721,7 @@ export type WorldPoint = z.infer<typeof WorldPointSchema>;
 export type ReferencePoint = z.infer<typeof ReferencePointSchema>;
 export type Calibration = z.infer<typeof CalibrationSchema>;
 export type Sensor = z.infer<typeof SensorSchema>;
+export type Block = z.infer<typeof BlockSchema>;
 export type TrackNode = z.infer<typeof TrackNodeSchema>;
 export type Click = z.infer<typeof ClickSchema>;
 export type Track = z.infer<typeof TrackSchema>;

@@ -31,6 +31,8 @@ export const FORMAT_RULES = [
   'manifest/filename',
   /** An exclusion zone has fewer than three points. */
   'manifest/exclusion-zone',
+  /** A block's sensor `<name>.A` or `<name>.B` is not in the sensors file, or two blocks share a name. */
+  'manifest/block',
   /** Any other shape the format does not allow: a missing scale, a wrong type, an empty id. */
   'manifest/schema',
   /** The manifest names an image the archive does not contain. */

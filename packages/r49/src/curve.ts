@@ -15,6 +15,12 @@ export interface Segment {
 export interface NearestPoint {
   /** The index of the track the point is on. */
   readonly track: number;
+  /**
+   * The point's place on that track: from 0 at its first node to one less
+   * than its number of nodes at its last. The whole part is the segment, the
+   * fraction its `t`. FORMAT.md § A place on a track.
+   */
+  readonly along: number;
   readonly point: Point;
   /** The direction the track runs at the point, in radians, in (−π, π]. */
   readonly heading: number;
@@ -80,7 +86,7 @@ export function nearestOnTrack(tracks: readonly Track[], at: Point): NearestPoin
     const p = pointAt(s, t);
     return { x: p.x - at.x, y: p.y - at.y };
   };
-  let best: { track: number; s: Segment; t: number; step: number } | null = null;
+  let best: { track: number; i: number; s: Segment; t: number; step: number } | null = null;
   let bestD = Infinity;
   for (const [track, { nodes }] of tracks.entries()) {
     for (let i = 1; i < nodes.length; i++) {
@@ -90,7 +96,7 @@ export function nearestOnTrack(tracks: readonly Track[], at: Point): NearestPoin
         const o = offset(s, k / n);
         const d = Math.hypot(o.x, o.y);
         if (d < bestD) {
-          best = { track, s, t: k / n, step: 1 / n };
+          best = { track, i: i - 1, s, t: k / n, step: 1 / n };
           bestD = d;
         }
       }
@@ -99,7 +105,7 @@ export function nearestOnTrack(tracks: readonly Track[], at: Point): NearestPoin
   if (!best) return null;
 
   // Bisect on the sign of the distance's slope, (P(t) − at) · P'(t).
-  const { track, s } = best;
+  const { track, i: index, s } = best;
   let lo = Math.max(0, best.t - best.step);
   let hi = Math.min(1, best.t + best.step);
   for (let i = 0; i < 60; i++) {
@@ -111,8 +117,61 @@ export function nearestOnTrack(tracks: readonly Track[], at: Point): NearestPoin
   }
   const t = (lo + hi) / 2;
   const point = pointAt(s, t);
-  return { track, point, heading: headingAt(s, t), distance: Math.hypot(point.x - at.x, point.y - at.y) };
+  return {
+    track,
+    along: index + t,
+    point,
+    heading: headingAt(s, t),
+    distance: Math.hypot(point.x - at.x, point.y - at.y),
+  };
 }
+
+/**
+ * The distance along `track` between places `a` and `b`, in image pixels,
+ * either way round: the arc length of the curve between them, by Simpson's
+ * rule. On a closed track, one whose ends lie within the reach,
+ * `1.5 · dpt`, of each other, it is the shorter way round. FORMAT.md § The
+ * distance along a track.
+ */
+export function distanceAlong(track: Track, a: number, b: number, dpt: number): number {
+  const { nodes } = track;
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
+  const direct = arcLength(nodes, lo, hi);
+  const end = nodes.length - 1;
+  const dx = nodes[end].x - nodes[0].x;
+  const dy = nodes[end].y - nodes[0].y;
+  const gap = Math.sqrt(dx * dx + dy * dy);
+  if (gap > REACH_TRACK_WIDTHS * dpt) return direct;
+  const round = arcLength(nodes, hi, end) + gap + arcLength(nodes, 0, lo);
+  return round < direct ? round : direct;
+}
+
+/** How far from a track, in track widths, a point still lies on it. FORMAT.md § A block's length. */
+export const REACH_TRACK_WIDTHS = 1.5;
+
+/** The arc length of the line through `nodes` from place `lo` to place `hi`, by Simpson's rule. */
+function arcLength(nodes: readonly TrackNode[], lo: number, hi: number): number {
+  let length = 0;
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const t0 = Math.min(Math.max(lo - i, 0), 1);
+    const t1 = Math.min(Math.max(hi - i, 0), 1);
+    if (t1 <= t0) continue;
+    const s = segment(nodes[i], nodes[i + 1]);
+    const h = (t1 - t0) / SIMPSON_STEPS;
+    let sum = 0;
+    for (let k = 0; k <= SIMPSON_STEPS; k++) {
+      const weight = k === 0 || k === SIMPSON_STEPS ? 1 : k % 2 ? 4 : 2;
+      const v = derivativeAt(s, t0 + k * h);
+      sum += weight * Math.sqrt(v.x * v.x + v.y * v.y);
+    }
+    length += (sum * h) / 3;
+  }
+  return length;
+}
+
+/** The steps of Simpson's rule over a segment's part. FORMAT.md § The distance along a track. */
+const SIMPSON_STEPS = 32;
 
 /** Spacing, in image pixels, of the samples `nearestOnTrack` starts from. */
 const SAMPLE_PX = 2;

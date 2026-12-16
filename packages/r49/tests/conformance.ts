@@ -1,9 +1,20 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ArchiveFiles, ExclusionZone, Image, ImageMismatch, Point, Sensor, Track } from '../src/index.ts';
+import type {
+  ArchiveFiles,
+  Block,
+  BlockLengthReason,
+  ExclusionZone,
+  Image,
+  ImageMismatch,
+  Point,
+  Sensor,
+  Track,
+} from '../src/index.ts';
 import {
   R49Archive,
   R49Error,
+  blockLength,
   folderFiles,
   getDPT,
   getDPTResidual,
@@ -36,10 +47,15 @@ export type ArchiveExpected = { description?: string } & (
       image_mismatches?: ImageMismatch[];
       images?: ReadImage[];
       sensors?: Sensor[];
+      blocks?: Block[];
+      block_lengths?: Record<string, BlockLength>;
       exclusion_zones?: ExclusionZone[];
     }
   | { result: 'reject'; rule: string }
 );
+
+/** A block's length in whole mm, or the reason there is none. */
+export type BlockLength = number | BlockLengthReason;
 
 /** One image as read: its path and its label file's content, `checked` empty when absent. */
 export type ReadImage = Required<Image>;
@@ -66,8 +82,11 @@ export type Outcome =
       residual: number | null;
       imageMismatches: ImageMismatch[];
       exclusionZones: ExclusionZone[];
-      /** What was read; null for a bare manifest, which holds no images or sensors. */
-      read: { images: ReadImage[]; sensors: Sensor[] } | null;
+      /**
+       * What was read, and each block's length by name; null for a bare
+       * manifest, which holds no images, sensors or blocks.
+       */
+      read: { images: ReadImage[]; sensors: Sensor[]; blocks: Block[]; blockLengths: Record<string, BlockLength> } | null;
     }
   | { result: 'reject'; rule: string };
 
@@ -143,6 +162,8 @@ export async function judgeArchive(files: ArchiveFiles): Promise<Outcome> {
     throw err;
   }
   const manifest = archive.getManifest();
+  const sensors = archive.getSensors();
+  const at = (id: string) => sensors.find(sensor => sensor.id === id)!;
   return {
     result: 'accept',
     dpt: getDPT(manifest),
@@ -151,7 +172,11 @@ export async function judgeArchive(files: ArchiveFiles): Promise<Outcome> {
     exclusionZones: manifest.layout.exclusion_zones ?? [],
     read: {
       images: archive.getImages().map(image => ({ ...image, checked: image.checked ?? [] })),
-      sensors: archive.getSensors(),
+      sensors,
+      blocks: archive.getBlocks(),
+      blockLengths: Object.fromEntries(
+        archive.getBlocks().map(({ name }) => [name, blockLength(manifest, at(`${name}.A`), at(`${name}.B`))]),
+      ),
     },
   };
 }
@@ -189,7 +214,8 @@ function namedReference(bytes: Uint8Array): string | null {
  * mismatches must be `image_mismatches`, in any order; absent, there are none.
  * The exclusion zones must be `exclusion_zones`; absent, there are none.
  * For an archive, what was read must be `images` and `sensors`, which an
- * accepted archive's `expected.json` must hold.
+ * accepted archive's `expected.json` must hold, and `blocks`, none when
+ * absent; each block in `block_lengths` must have that length or reason.
  */
 export function disagreements(expected: ArchiveExpected, outcome: Outcome): string[] {
   if (expected.result !== outcome.result) {
@@ -229,6 +255,12 @@ export function disagreements(expected: ArchiveExpected, outcome: Outcome): stri
       }
       const [wantRead, gotRead] = [canonical(expected[key]), canonical(outcome.read[key])];
       if (wantRead !== gotRead) found.push(`expected ${key} ${wantRead}, got ${gotRead}`);
+    }
+    const [wantBlocks, gotBlocks] = [canonical(expected.blocks ?? []), canonical(outcome.read.blocks)];
+    if (wantBlocks !== gotBlocks) found.push(`expected blocks ${wantBlocks}, got ${gotBlocks}`);
+    for (const [name, want] of Object.entries(expected.block_lengths ?? {})) {
+      const got = outcome.read.blockLengths[name];
+      if (got !== want) found.push(`expected block ${name} ${want}, got ${got}`);
     }
   }
   return found;
