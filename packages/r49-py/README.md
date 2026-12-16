@@ -41,6 +41,11 @@ for image in archive.images:              # in order of path, the reference imag
     print(image.filename, image.labeled_complete, len(image.labels))
 jpeg = archive.image(manifest.reference)
 print(archive.sensors)                    # [] with no sensors.json
+sensors = {sensor.id: sensor for sensor in archive.sensors}
+for block in archive.blocks:              # [] with none
+    a, b = sensors[f"{block.name}.A"], sensors[f"{block.name}.B"]
+    # Whole mm at the reference height, or "not-calibrated" or "not-on-one-track"
+    print(block.name, r49.block_length(manifest, a, b))
 for mismatch in archive.image_mismatches():   # empty when every file belongs
     print(mismatch.rule, mismatch.filename)
 

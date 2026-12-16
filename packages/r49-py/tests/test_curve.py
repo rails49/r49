@@ -46,3 +46,10 @@ def test_a_symmetric_segment_stays_within_three_hundredths_of_a_percent_of_the_a
 
 def test_nearest_on_no_tracks_is_none() -> None:
     assert r49.nearest_on_track([], r49.Point(x=0, y=0)) is None
+
+
+def test_nearest_gives_the_place_the_segment_and_t_on_it() -> None:
+    track = r49.Track(nodes=[node(0, 0, 0), node(100, 0, 0), node(200, 0, 0)])
+    nearest = r49.nearest_on_track([track], r49.Point(x=150, y=10))
+    assert nearest is not None
+    assert nearest.along == pytest.approx(1.5, abs=1e-12)

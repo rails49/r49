@@ -9,9 +9,11 @@ from pathlib import Path
 
 from .errors import ImageMismatch, R49Error
 from .manifest import (
+    Block,
     Image,
     Manifest,
     Sensor,
+    SensorsFile,
     parse_label_file,
     parse_manifest,
     parse_sensors_file,
@@ -69,10 +71,15 @@ class R49Archive:
     open between reads, so there is nothing to close."""
 
     def __init__(
-        self, manifest: Manifest, sensors: list[Sensor], images: list[Image], files: _Folder
+        self,
+        manifest: Manifest,
+        sensors: SensorsFile,
+        images: list[Image],
+        files: _Folder,
     ) -> None:
         self._manifest = manifest
-        self._sensors = sensors
+        self._sensors = sensors.sensors
+        self._blocks = sensors.blocks
         self._images = images
         self._files = files
 
@@ -85,6 +92,11 @@ class R49Archive:
     def sensors(self) -> list[Sensor]:
         """The layout's sensors, from ``sensors.json``; empty when there is none."""
         return self._sensors
+
+    @property
+    def blocks(self) -> list[Block]:
+        """The layout's blocks, from ``sensors.json``; empty when there are none."""
+        return self._blocks
 
     @property
     def images(self) -> list[Image]:
@@ -147,7 +159,7 @@ def load(source: str | os.PathLike[str]) -> R49Archive:
     manifest = parse_manifest(data)
     names = files.names()
     sensors_data = files.read(SENSORS_FILE)
-    sensors = [] if sensors_data is None else parse_sensors_file(sensors_data).sensors
+    sensors = SensorsFile(sensors=[]) if sensors_data is None else parse_sensors_file(sensors_data)
     images: list[Image] = []
     for name in names:
         if not _is_image(name, manifest):
