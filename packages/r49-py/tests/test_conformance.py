@@ -63,7 +63,7 @@ def judge(case: Path) -> Outcome:
         "accept",
         dpt=result.dpt,
         residual=result.residual,
-        exclusion_zones=zones_of(parsed),
+        exclusion_zones=zones_as_files(parsed),
     )
 
 
@@ -79,7 +79,7 @@ def judge_archive(source: str | os.PathLike[str]) -> Outcome:
         dpt=result.dpt,
         residual=result.residual,
         image_mismatches=tuple(loaded.image_mismatches()),
-        exclusion_zones=zones_of(loaded.manifest),
+        exclusion_zones=zones_as_files(loaded.manifest),
         read={
             "images": [as_file(image) for image in loaded.images],
             "sensors": [as_file(sensor) for sensor in loaded.sensors],
@@ -87,7 +87,7 @@ def judge_archive(source: str | os.PathLike[str]) -> Outcome:
     )
 
 
-def zones_of(manifest: r49.Manifest) -> tuple[dict[str, Any], ...]:
+def zones_as_files(manifest: r49.Manifest) -> tuple[dict[str, Any], ...]:
     return tuple(as_file(zone) for zone in manifest.layout.exclusion_zones)
 
 
