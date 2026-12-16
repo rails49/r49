@@ -10,7 +10,9 @@ import { disagreements, judge, judgeArchive, readCases, trackDisagreements, zone
 /**
  * Every case in `conformance/cases/`, run through this package. Cases assert
  * an outcome — accept or reject, the rule id, DPT, residual, image mismatches,
- * the exclusion zones read, and for an archive the images and sensors read — and never a message: the id is the contract, the wording is not.
+ * the exclusion zones read, and for an archive the images, sensors and
+ * blocks read and the blocks' lengths — and never a message: the id is the
+ * contract, the wording is not.
  * An archive case is read from its folder on disk through `folderFiles`.
  */
 
@@ -63,8 +65,8 @@ describe('conformance cases', () => {
 
 /**
  * The writer's side of the contract: whatever `save()` writes is an archive
- * every reader accepts, with the DPT, residual, images, sensors and exclusion
- * zones it was written with.
+ * every reader accepts, with the DPT, residual, images, sensors, blocks and
+ * exclusion zones it was written with.
  */
 describe('archives the writer produces pass as cases', () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
@@ -126,6 +128,24 @@ describe('archives the writer produces pass as cases', () => {
       } as ManifestData);
       await archive.addImage('a.jpg', jpeg);
     }],
+    ['a calibrated archive with a track and a block on it', async archive => {
+      archive.setManifest({
+        version: 5,
+        id: 'aBcDeFgHiJk',
+        layout: {
+          scale: 'HO',
+          calibration: { points: [cal([100, 1000], [0, 0, 0]), cal([1100, 1000], [500, 0, 0])] },
+          tracks: [{ nodes: [{ x: 200, y: 500, heading: 0 }, { x: 1800, y: 500, heading: 0 }] }],
+        },
+        camera: { resolution: { width: 1920, height: 1080 } },
+        reference: 'a.jpg',
+      } as ManifestData);
+      archive.setSensors(
+        [{ id: 'West.A', x: 400, y: 505 }, { id: 'West.B', x: 1601.2, y: 492, name: 'west end' }, { id: 's1', x: 5, y: 6 }],
+        [{ name: 'West' }],
+      );
+      await archive.addImage('a.jpg', jpeg);
+    }],
   ];
 
   for (const [what, build] of written) {
@@ -143,6 +163,7 @@ describe('archives the writer produces pass as cases', () => {
         tolerance: 0,
         images,
         sensors: archive.getSensors(),
+        blocks: archive.getBlocks(),
         exclusion_zones: manifest.layout.exclusion_zones,
       } as const;
       expect(disagreements(expected, await judgeArchive(memoryFiles(files)))).toEqual([]);

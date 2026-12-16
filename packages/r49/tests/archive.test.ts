@@ -336,6 +336,47 @@ describe('R49Archive', () => {
       }
       expect(rule).toBe('manifest/duplicate-id');
     });
+
+    it('writes blocks beside their sensors and reads them back', async () => {
+      const files = new Map<string, Uint8Array>();
+      const archive = new R49Archive(memoryFiles(files));
+      archive.setManifest(manifest());
+      archive.setSensors([{ id: 'West.A', x: 1, y: 2 }, { id: 'West.B', x: 3, y: 4 }], [{ name: 'West' }]);
+      await archive.save();
+      expect((await R49Archive.load(memoryFiles(files))).getBlocks()).toEqual([{ name: 'West' }]);
+    });
+
+    it('keeps the blocks when only the sensors are set', () => {
+      const archive = new R49Archive(memoryFiles());
+      archive.setSensors([{ id: 'West.A', x: 1, y: 2 }, { id: 'West.B', x: 3, y: 4 }], [{ name: 'West' }]);
+      archive.setSensors([{ id: 'West.A', x: 5, y: 6 }, { id: 'West.B', x: 3, y: 4 }]);
+      expect(archive.getBlocks()).toEqual([{ name: 'West' }]);
+    });
+
+    it('refuses sensors that leave a block without its sensor, and changes nothing', () => {
+      const archive = new R49Archive(memoryFiles());
+      const sensors = [{ id: 'West.A', x: 1, y: 2 }, { id: 'West.B', x: 3, y: 4 }];
+      archive.setSensors(sensors, [{ name: 'West' }]);
+      let rule: string | null = null;
+      try {
+        archive.setSensors([sensors[0]]);
+      } catch (err) {
+        if (err instanceof R49Error) rule = err.rule;
+      }
+      expect(rule).toBe('manifest/block');
+      expect(archive.getSensors()).toEqual(sensors);
+    });
+
+    it('writes no blocks key when there are no blocks', async () => {
+      const files = new Map<string, Uint8Array>();
+      const archive = new R49Archive(memoryFiles(files));
+      archive.setManifest(manifest());
+      archive.setSensors([{ id: 's1', x: 1, y: 2 }]);
+      await archive.save();
+      expect(JSON.parse(new TextDecoder().decode(files.get('sensors.json')))).toEqual({
+        sensors: [{ id: 's1', x: 1, y: 2 }],
+      });
+    });
   });
 
   // The archive-level id is identity, and never changed by anything this

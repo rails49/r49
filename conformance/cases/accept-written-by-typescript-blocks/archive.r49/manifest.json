@@ -1,0 +1,56 @@
+{
+  "version": 5,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "HO",
+    "calibration": {
+      "points": [
+        {
+          "px": {
+            "x": 100,
+            "y": 1000
+          },
+          "world": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "px": {
+            "x": 1100,
+            "y": 1000
+          },
+          "world": {
+            "x": 500,
+            "y": 0,
+            "z": 0
+          }
+        }
+      ]
+    },
+    "tracks": [
+      {
+        "nodes": [
+          {
+            "x": 200,
+            "y": 500,
+            "heading": 0
+          },
+          {
+            "x": 1800,
+            "y": 500,
+            "heading": 0
+          }
+        ]
+      }
+    ]
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "reference": "a.jpg"
+}

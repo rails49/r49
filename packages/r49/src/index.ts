@@ -37,7 +37,7 @@ export {
 //── Archive types (v5) ────────────────────────────────────────────────────────
 // The shape of a parsed manifest, as returned by R49Archive.getManifest(), of
 // an image with its label file's content, as getImages() returns them, and of a
-// sensor, as getSensors() returns them.
+// sensor and a block, as getSensors() and getBlocks() return them.
 //
 // Four geometries, differing in scope and in whether a model ever sees them:
 // a CarLabel is the two ends of a car's visible part along its centerline,
@@ -55,6 +55,7 @@ export type {
   CarLabel,
   Provenance,
   Sensor,
+  Block,
   Track,
   TrackNode,
   ExclusionZone,
@@ -90,13 +91,15 @@ export {
 } from './manifest.schema.ts';
 
 //── Track curve ──────────────────────────────────────────────────────────────
-// The line between a track's nodes, as FORMAT.md § Node defines it, and the
-// point on a set of tracks nearest a given one.
+// The line between a track's nodes, as FORMAT.md § Node defines it, the
+// point on a set of tracks nearest a given one with its place, and the
+// distance along a track between two places.
 export {
   segment,
   pointAt,
   headingAt,
   nearestOnTrack,
+  distanceAlong,
   wrapAngle,
   type Segment,
   type NearestPoint,
@@ -106,6 +109,11 @@ export {
 // Whether a point is in one of a layout's exclusion zones, as FORMAT.md
 // § Exclusion zone defines it.
 export { inExclusionZone } from './zone.ts';
+
+//── Blocks ───────────────────────────────────────────────────────────────────
+// A block's length in whole mm at the reference height, or the reason there
+// is none, as FORMAT.md § A block's length defines it.
+export { blockLength, type BlockLengthReason } from './block.ts';
 
 //── Identity ─────────────────────────────────────────────────────────────────
 // Time-ordered, collision-resistant 11-character identifiers. Archive, label

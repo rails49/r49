@@ -43,4 +43,9 @@ describe('nearestOnTrack', () => {
   it('finds nothing on no tracks', () => {
     expect(nearestOnTrack([], { x: 0, y: 0 })).toBeNull();
   });
+
+  it('gives the place: the segment, and t on it', () => {
+    const nodes = [{ x: 0, y: 0, heading: 0 }, { x: 100, y: 0, heading: 0 }, { x: 200, y: 0, heading: 0 }];
+    expect(nearestOnTrack([{ nodes }], { x: 150, y: 10 })!.along).toBeCloseTo(1.5, 12);
+  });
 });
