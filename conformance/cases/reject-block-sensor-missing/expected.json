@@ -1,0 +1,5 @@
+{
+  "description": "A listed block, S, whose sensor S.B is not in the sensors file.",
+  "result": "reject",
+  "rule": "manifest/block"
+}

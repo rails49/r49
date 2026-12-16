@@ -1,0 +1,5 @@
+{
+  "description": "A block whose name is empty. Its sensors, .A and .B, exist, so it breaks only manifest/schema.",
+  "result": "reject",
+  "rule": "manifest/schema"
+}

@@ -49,6 +49,11 @@ and `expected.json`, which for an archive or a manifest is:
     }
   ],
   "sensors": [],                 // an accepted archive only: the sensors read
+  "blocks": [],                  // an accepted archive only: the blocks read; absent means none
+  "block_lengths": {             // an accepted archive only: each block's length; absent means not checked
+    "West": 601,                 // whole mm
+    "East": "not-on-one-track"   // or the reason there is none
+  },
   "exclusion_zones": []          // accept only: the exclusion zones read; absent means none
 }
 ```
@@ -68,7 +73,11 @@ A case **agrees** when:
   in that order, and its sensors are `sensors`. An image with no label file
   reads as not labeled complete, with no labels and no checked points. A key
   absent from a label, a checked point or a sensor is absent from what was
-  read. Both are required.
+  read. Both are required. Its blocks are `blocks`, in that order, or none
+  when it is absent;
+* for an accepted archive, each block in `block_lengths` has that length in
+  whole mm, or no length and that reason, as
+  [FORMAT.md § A block's length](../FORMAT.md#a-blocks-length) gives them.
 
 Cases assert rule ids, never message text: the id is the contract, the wording
 is not. Every format rule id has at least one case: a rejecting case, or for
@@ -131,11 +140,16 @@ The names say what each is about: `accept-*`; `reject-*`, named after the rule
 broken; `images-*` for an archive that loads and reports an image mismatch;
 `fit-*` for the calibration fit; `height-*` for the fit with a camera
 height; the track cases, `curve-*` for points on the curve between nodes
-and `nearest-*` for the nearest point on a track; and the zone cases,
-`zone-*`, for the points in an exclusion zone.
-`accept-written-by-typescript` and
-`accept-written-by-typescript-exclusion-zones` are archives `@rails49/r49`'s
-writer wrote, with that package's DPT and residual.
+and `nearest-*` for the nearest point on a track; the zone cases,
+`zone-*`, for the points in an exclusion zone; and `block-*`, archives whose
+blocks have a length or the reason there is none. Each length in a `block-*`
+case was computed from FORMAT.md at 40 digits, by root finding and adaptive
+quadrature in place of the sampling and Simpson's rule, and lies at least
+0.09 mm from a half.
+`accept-written-by-typescript`,
+`accept-written-by-typescript-exclusion-zones` and
+`accept-written-by-typescript-blocks` are archives `@rails49/r49`'s writer
+wrote, with that package's DPT and residual.
 `format-v5` is a frozen archive; it is never regenerated, and its
 [README](cases/format-v5/README.md) says why. `reject-version-4-archive` is a
 version 4 archive rails49/occupancy wrote, which every reader refuses as

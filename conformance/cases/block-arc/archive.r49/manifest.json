@@ -1,0 +1,68 @@
+{
+  "version": 5,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "HO",
+    "calibration": {
+      "points": [
+        {
+          "px": {
+            "x": 100,
+            "y": 1000
+          },
+          "world": {
+            "x": 0,
+            "y": 0,
+            "z": 100
+          }
+        },
+        {
+          "px": {
+            "x": 1100,
+            "y": 1000
+          },
+          "world": {
+            "x": 500,
+            "y": 0,
+            "z": 100
+          }
+        }
+      ],
+      "camera_height_mm": 1000,
+      "reference_height_mm": 100
+    },
+    "tracks": [
+      {
+        "nodes": [
+          {
+            "x": 60,
+            "y": 100,
+            "heading": 0
+          },
+          {
+            "x": 200,
+            "y": 100,
+            "heading": 0
+          },
+          {
+            "x": 1000,
+            "y": 900,
+            "heading": 1.5707963267948966
+          },
+          {
+            "x": 1000,
+            "y": 1060,
+            "heading": 1.5707963267948966
+          }
+        ]
+      }
+    ]
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "reference": "a.jpg"
+}

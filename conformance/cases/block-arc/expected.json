@@ -1,0 +1,62 @@
+{
+  "description": "Three blocks on a track of three segments: a straight from (60, 100) to (200, 100), a quarter turn to (1000, 900) about (200, 900), and a straight on to (1000, 1060). The reference points are 100 mm above layout zero, which is the reference height, under a camera at 1000 mm: the length is measured at the reference height, where there are 2 px per mm. The quarter turn, the curve of FORMAT.md § Node, is 1256.8134 px long, the integral of |P′(t)| from 0 to 1 to 40 digits, against 1256.6371 px for the circle. Q1 runs along the quarter turn, from node 1 to node 2: 628.4067 mm, which rounds to 628. Q2 runs from (439.4, 126.2) to (940.0, 612.3), whose nearest points on the curve are at t = 0.186352 and t = 0.768522 of the quarter turn: 720.0555 px, 360.0278 mm, which rounds to 360. Q3 runs from x = 120 on the first straight to y = 1000 on the last, across all three segments: 80 + 1256.8134 + 100 = 1436.8134 px, 718.4067 mm, which rounds to 718. The lengths were computed by root finding and adaptive quadrature at 40 digits, not by either package.",
+  "result": "accept",
+  "dpt": 32.98850574712644,
+  "tolerance": 1e-09,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "Q1.A",
+      "x": 200,
+      "y": 100
+    },
+    {
+      "id": "Q1.B",
+      "x": 1000,
+      "y": 900
+    },
+    {
+      "id": "Q2.A",
+      "x": 439.4,
+      "y": 126.2
+    },
+    {
+      "id": "Q2.B",
+      "x": 940.0,
+      "y": 612.3
+    },
+    {
+      "id": "Q3.A",
+      "x": 120,
+      "y": 103
+    },
+    {
+      "id": "Q3.B",
+      "x": 996,
+      "y": 1000
+    }
+  ],
+  "blocks": [
+    {
+      "name": "Q1"
+    },
+    {
+      "name": "Q2"
+    },
+    {
+      "name": "Q3"
+    }
+  ],
+  "block_lengths": {
+    "Q1": 628,
+    "Q2": 360,
+    "Q3": 718
+  }
+}

@@ -28,7 +28,7 @@ UTF-8 JSON with no byte-order mark, and the images. At its root it holds:
 * The reference image, at the root under the filename the manifest's
   `reference` names, and its label file if it has one.
 * `sensors.json`: the [sensors file](#the-sensors-file), if the archive has
-  sensors.
+  sensors. It also holds the blocks.
 
 Every other image is under `images/`, at any depth, with its label file if it
 has one. Nothing else. A reader reads a symbolic link to a file as that file,
@@ -55,7 +55,7 @@ writes only the files whose content changed: a changed label writes that
 image's label file, and a moved sensor writes `sensors.json`.
 
 One archive is one layout seen from one camera position. Calibration, tracks,
-exclusion zones and sensors belong to the layout, not to an image, so every
+exclusion zones, sensors and blocks belong to the layout, not to an image, so every
 image in an archive shares them.
 
 ## The manifest
@@ -194,9 +194,10 @@ about the chord give a curve within 0.03 % of the radius of the circular arc
 through A and B, for turns up to 90°.
 
 `@rails49/r49` computes this curve as `segment`, `pointAt` and `headingAt`,
-the nearest point on a set of tracks as `nearestOnTrack`, and an angle brought
-into (−π, π] as `wrapAngle`; `rails49-r49` names them `segment`, `point_at`,
-`heading_at`, `nearest_on_track` and `wrap_angle`.
+the nearest point on a set of tracks, with its [place](#a-place-on-a-track), as
+`nearestOnTrack`, and an angle brought into (−π, π] as `wrapAngle`;
+`rails49-r49` names them `segment`, `point_at`, `heading_at`,
+`nearest_on_track` and `wrap_angle`.
 
 ### Exclusion zone
 
@@ -292,13 +293,18 @@ coincide and they form separate trains.
 
 ```jsonc
 {
-  "sensors": [ { "id": "…", "x": 0, "y": 0, "name": "…" } ]  // name optional
+  "sensors": [                                            // name optional
+    { "id": "West.A", "x": 400, "y": 505 },
+    { "id": "West.B", "x": 1601.2, "y": 492, "name": "…" }
+  ],
+  "blocks": [ { "name": "West" } ]                        // optional, reads as []
 }
 ```
 
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
 | `sensors` | array of sensor | Points on the layout where occupancy must be reported. They describe where an answer is wanted, not what is in any image, and are never training data. An archive with no `sensors.json` has no sensors. |
+| `blocks` | array of block, optional | The layout's blocks. Absent reads as `[]`. An archive with no `sensors.json` has no blocks. |
 
 A **sensor**:
 
@@ -307,6 +313,15 @@ A **sensor**:
 | `id` | non-empty string | Unique among the layout's sensors. |
 | `x`, `y` | numbers | The sensor's position in the reference image. |
 | `name` | string, optional | Free text, not unique. |
+
+A **block** is a stretch of track between two sensors:
+
+| Field | Type | Meaning |
+| :--- | :--- | :--- |
+| `name` | non-empty string | Unique among the layout's blocks. The block's sensors are the two whose ids are `<name>.A` and `<name>.B`, and both are in `sensors`. |
+
+A block's length is computed, never stored: see
+[A block's length](#a-blocks-length).
 
 ## Strictness
 
@@ -355,7 +370,8 @@ file: the manifest, a label file and the sensors file.
 | `manifest/provenance` | a label's `provenance` is missing or not one of the three, or `proposed_by` is present on `human`, or missing or empty on `proposed` or `corrected`. |
 | `manifest/filename` | the manifest's `reference` is not one segment, or is empty, `.` or `..`, or ends in `.json`, in an archive or a bare manifest. |
 | `manifest/exclusion-zone` | an exclusion zone has fewer than three points. |
-| `manifest/schema` | any other field is missing, has the wrong type or is out of range: no `scale`, an unknown scale name, no `id` or an empty one, no `reference`, a `camera_height_mm` of 0 or below, a non-integer resolution, a track of one node or with two consecutive nodes at one position, a node with no `heading`, a track whose last click is `straight`, a sensors file with no `sensors`, a number too large to be finite such as `1e999`. |
+| `manifest/block` | a block's sensor `<name>.A` or `<name>.B` is not in the sensors file, or two blocks share a name. |
+| `manifest/schema` | any other field is missing, has the wrong type or is out of range: no `scale`, an unknown scale name, no `id` or an empty one, no `reference`, a `camera_height_mm` of 0 or below, a non-integer resolution, a track of one node or with two consecutive nodes at one position, a node with no `heading`, a track whose last click is `straight`, a sensors file with no `sensors`, a block with no `name` or an empty one, a number too large to be finite such as `1e999`. |
 
 Two rules are about the files, and a reader reports them instead of refusing
 the archive. It loads the archive and lists each disagreement, by its file name,
@@ -463,6 +479,84 @@ A fit reports, together:
   when `h` is above every reference point's `z`, false if not. False is not a
   format error, but it means the camera height or a height was mistyped, and
   the DPT should not be trusted.
+
+## A block's length
+
+A block's length is the distance along its track from one of its sensors to
+the other, in whole mm at the reference height. Tilt and lens distortion are
+ignored, as they are for DPT. `@rails49/r49` computes it as `blockLength`, and
+`rails49-r49` as `block_length`. Each gives the length, or the reason there is
+none.
+
+The **reach** is 1.5 track widths: `1.5 · DPT` image pixels.
+
+### A place on a track
+
+A **place** on a track of `n` nodes is a number from 0 at its first node to
+`n − 1` at its last. Its whole part `i` names the segment from node `i` to node
+`i + 1`, and its fraction is `t` on that segment. The place of a point on a
+set of tracks is the place of the nearest point on them, which
+`nearestOnTrack` gives as `along`.
+
+A sensor **lies on a track** when the nearest point on the layout's tracks is
+within the reach of it. It lies on that point's track, at its place.
+
+### The distance along a track
+
+The distance along a track between places `a` and `b`, in image pixels, with
+`lo` the smaller of the two and `hi` the larger, is the arc length of the
+curve between them, summed segment by segment by Simpson's rule in 32 steps:
+
+```text
+for each segment i, from the first:
+  t0 = lo − i, brought into [0, 1]
+  t1 = hi − i, brought into [0, 1]
+  if t1 > t0:
+    h    = (t1 − t0) / 32
+    part = (Σ w_k · |P′(t0 + k · h)| over k = 0 … 32) · h / 3
+direct = the parts added in order of i
+```
+
+The weight `w_k` is 1 at `k = 0` and `k = 32`, 4 at an odd `k` and 2 at any
+other. `P′` is the derivative of the segment's curve
+([Node](#node)), from `A` to `B` with control points `C0` and `C1`, and `|P′|`
+is its length, `√(x² + y²)`:
+
+```text
+P′(t) = 3 · ((1 − t)² · (C0 − A) + 2 · (1 − t) · t · (C1 − C0) + t² · (B − C1))
+```
+
+A **closed track** is one whose first and last nodes lie within the reach of
+each other. On a closed track the distance is the shorter way round. The way
+across the ends is
+
+```text
+round = distance from hi to n − 1  +  gap  +  distance from 0 to lo
+```
+
+where `gap` is the straight distance from the last node to the first and each
+distance is `direct` between its two places. The distance is `round` when
+`round` is less than `direct`, and `direct` otherwise. On a track that is not
+closed it is `direct`.
+
+`@rails49/r49` computes the distance along a track as `distanceAlong`, and
+`rails49-r49` as `distance_along`. Each takes DPT, which tells a closed track.
+
+### The length
+
+For a block whose sensors are `A` and `B`:
+
+1. When DPT does not resolve, the block has no length, and the reason is
+   `not-calibrated`.
+2. When `A` or `B` lies on no track, or the two lie on different tracks, the
+   block has no length, and the reason is `not-on-one-track`.
+3. Otherwise `px` is the distance along their track between their places, and
+   the length is `(px / DPT) · gauge`, with `gauge` the model's track gauge in
+   mm, rounded to the nearest whole mm; a half rounds up.
+
+Two implementations that follow these steps in double precision differ by far
+less than 10⁻⁹ mm, so they give the same whole mm unless the length is that
+close to a half.
 
 ## Corpus rules
 
