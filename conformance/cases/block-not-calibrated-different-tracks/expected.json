@@ -1,0 +1,33 @@
+{
+  "description": "Two straight tracks, at y = 300 and y = 700, in an archive with no reference points, and a block with A on the first track and B on the second. Both reasons hold; DPT does not resolve, which comes first, so the reason is not-calibrated.",
+  "result": "accept",
+  "dpt": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "X.A",
+      "x": 500,
+      "y": 302
+    },
+    {
+      "id": "X.B",
+      "x": 900,
+      "y": 698
+    }
+  ],
+  "blocks": [
+    {
+      "name": "X"
+    }
+  ],
+  "block_lengths": {
+    "X": "not-calibrated"
+  }
+}
