@@ -39,11 +39,13 @@ export {
 // an image with its label file's content, as getImages() returns them, and of a
 // sensor, as getSensors() returns them.
 //
-// Three geometries, differing in scope and in whether a model ever sees them:
+// Four geometries, differing in scope and in whether a model ever sees them:
 // a CarLabel is the two ends of a car's visible part along its centerline,
 // per image, trained on, and carries provenance; a Sensor is a single query
 // point, per layout, never trained on, and carries none; a Track is the line
-// along the middle of one of the layout's tracks, per layout, and carries none.
+// along the middle of one of the layout's tracks, per layout, and carries none;
+// an ExclusionZone is a closed polygon, per layout, where the picture is not
+// trained on, and carries none.
 export type {
   ManifestData,
   Layout,
@@ -55,6 +57,7 @@ export type {
   Sensor,
   Track,
   TrackNode,
+  ExclusionZone,
   Click,
   Calibration,
   ReferencePoint,
@@ -98,6 +101,11 @@ export {
   type Segment,
   type NearestPoint,
 } from './curve.ts';
+
+//── Exclusion zones ──────────────────────────────────────────────────────────
+// Whether a point is in one of a layout's exclusion zones, as FORMAT.md
+// § Exclusion zone defines it.
+export { inExclusionZone } from './zone.ts';
 
 //── Identity ─────────────────────────────────────────────────────────────────
 // Time-ordered, collision-resistant 11-character identifiers. Archive, label

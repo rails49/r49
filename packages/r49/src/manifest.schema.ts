@@ -408,6 +408,16 @@ const TrackSchema = z
   })
   .strict();
 
+const ExclusionZoneSchema = z
+  .object({
+    /** The polygon's points in the reference image, in order; the last joins the first. */
+    points: z.array(PointSchema).refine(points => points.length >= 3, {
+      message: 'an exclusion zone needs at least three points',
+      params: { rule: 'manifest/exclusion-zone' satisfies FormatRule },
+    }),
+  })
+  .strict();
+
 // `provenance` is a discriminated union with no default. `proposed_by` is
 // required on `proposed`/`corrected` and forbidden on `human`, enforced by the
 // schema rather than by a downstream runtime check: a default of `human` would
@@ -529,6 +539,8 @@ const LayoutSchema = z
     calibration: CalibrationSchema,
     /** Undefined when the archive has none, which FORMAT.md reads as []. */
     tracks: z.array(TrackSchema).optional(),
+    /** Undefined when the archive has none, which FORMAT.md reads as []. */
+    exclusion_zones: z.array(ExclusionZoneSchema).optional(),
   })
   .strict();
 
@@ -692,6 +704,7 @@ export type Sensor = z.infer<typeof SensorSchema>;
 export type TrackNode = z.infer<typeof TrackNodeSchema>;
 export type Click = z.infer<typeof ClickSchema>;
 export type Track = z.infer<typeof TrackSchema>;
+export type ExclusionZone = z.infer<typeof ExclusionZoneSchema>;
 export type CarLabel = z.infer<typeof CarLabelSchema>;
 export type Provenance = CarLabel['provenance'];
 export type LabelFile = z.infer<typeof LabelFileSchema>;

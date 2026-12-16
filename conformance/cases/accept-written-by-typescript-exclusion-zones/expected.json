@@ -1,0 +1,59 @@
+{
+  "description": "An archive the TypeScript writer wrote with two exclusion zones, one a rectangle over the track and one a triangle partly outside the frame, and a sensor in the first zone.",
+  "result": "accept",
+  "dpt": null,
+  "residual": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "s1",
+      "x": 580,
+      "y": 540
+    }
+  ],
+  "exclusion_zones": [
+    {
+      "points": [
+        {
+          "x": 400,
+          "y": 380
+        },
+        {
+          "x": 760.5,
+          "y": 380
+        },
+        {
+          "x": 760.5,
+          "y": 700
+        },
+        {
+          "x": 400,
+          "y": 700
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "x": 1700,
+          "y": 480
+        },
+        {
+          "x": 2000,
+          "y": 450
+        },
+        {
+          "x": 1950,
+          "y": 650
+        }
+      ]
+    }
+  ]
+}

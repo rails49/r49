@@ -31,6 +31,8 @@ export const FORMAT_RULES = [
   'manifest/filename',
   /** Any other shape the format does not allow: a missing scale, a wrong type, an empty id. */
   'manifest/schema',
+  /** An exclusion zone has fewer than three points. */
+  'manifest/exclusion-zone',
   /** The manifest names an image the archive does not contain. */
   'images/missing',
   /** The archive contains a file no manifest entry names. */

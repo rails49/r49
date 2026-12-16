@@ -1,0 +1,71 @@
+{
+  "version": 5,
+  "id": "tsWriter002",
+  "layout": {
+    "scale": "HO",
+    "calibration": {
+      "points": []
+    },
+    "tracks": [
+      {
+        "nodes": [
+          {
+            "x": 0,
+            "y": 540,
+            "heading": 0
+          },
+          {
+            "x": 1920,
+            "y": 540,
+            "heading": 0
+          }
+        ]
+      }
+    ],
+    "exclusion_zones": [
+      {
+        "points": [
+          {
+            "x": 400,
+            "y": 380
+          },
+          {
+            "x": 760.5,
+            "y": 380
+          },
+          {
+            "x": 760.5,
+            "y": 700
+          },
+          {
+            "x": 400,
+            "y": 700
+          }
+        ]
+      },
+      {
+        "points": [
+          {
+            "x": 1700,
+            "y": 480
+          },
+          {
+            "x": 2000,
+            "y": 450
+          },
+          {
+            "x": 1950,
+            "y": 650
+          }
+        ]
+      }
+    ]
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "reference": "a.jpg"
+}
