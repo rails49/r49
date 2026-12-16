@@ -43,7 +43,7 @@ export function wrapAngle(angle: number): number {
  * with `d` the distance from `a` to `b` and `φ` the turn brought into (−π, π].
  */
 export function segment(a: TrackNode, b: TrackNode): Segment {
-  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  const d = norm(b.x - a.x, b.y - a.y);
   const h = d / (3 * Math.cos(wrapAngle(b.heading - a.heading) / 4) ** 2);
   return {
     p0: { x: a.x, y: a.y },
@@ -91,10 +91,10 @@ export function nearestOnTrack(tracks: readonly Track[], at: Point): NearestPoin
   for (const [track, { nodes }] of tracks.entries()) {
     for (let i = 1; i < nodes.length; i++) {
       const s = segment(nodes[i - 1], nodes[i]);
-      const n = Math.max(4, Math.ceil(Math.hypot(s.p1.x - s.p0.x, s.p1.y - s.p0.y) / SAMPLE_PX));
+      const n = Math.max(4, Math.ceil(norm(s.p1.x - s.p0.x, s.p1.y - s.p0.y) / SAMPLE_PX));
       for (let k = 0; k <= n; k++) {
         const o = offset(s, k / n);
-        const d = Math.hypot(o.x, o.y);
+        const d = norm(o.x, o.y);
         if (d < bestD) {
           best = { track, i: i - 1, s, t: k / n, step: 1 / n };
           bestD = d;
@@ -122,7 +122,7 @@ export function nearestOnTrack(tracks: readonly Track[], at: Point): NearestPoin
     along: index + t,
     point,
     heading: headingAt(s, t),
-    distance: Math.hypot(point.x - at.x, point.y - at.y),
+    distance: norm(point.x - at.x, point.y - at.y),
   };
 }
 
@@ -139,9 +139,7 @@ export function distanceAlong(track: Track, a: number, b: number, dpt: number): 
   const hi = Math.max(a, b);
   const direct = arcLength(nodes, lo, hi);
   const end = nodes.length - 1;
-  const dx = nodes[end].x - nodes[0].x;
-  const dy = nodes[end].y - nodes[0].y;
-  const gap = Math.sqrt(dx * dx + dy * dy);
+  const gap = norm(nodes[end].x - nodes[0].x, nodes[end].y - nodes[0].y);
   if (gap > REACH_TRACK_WIDTHS * dpt) return direct;
   const round = arcLength(nodes, hi, end) + gap + arcLength(nodes, 0, lo);
   return round < direct ? round : direct;
@@ -163,7 +161,7 @@ function arcLength(nodes: readonly TrackNode[], lo: number, hi: number): number 
     for (let k = 0; k <= SIMPSON_STEPS; k++) {
       const weight = k === 0 || k === SIMPSON_STEPS ? 1 : k % 2 ? 4 : 2;
       const v = derivativeAt(s, t0 + k * h);
-      sum += weight * Math.sqrt(v.x * v.x + v.y * v.y);
+      sum += weight * norm(v.x, v.y);
     }
     length += (sum * h) / 3;
   }
@@ -175,6 +173,11 @@ const SIMPSON_STEPS = 32;
 
 /** Spacing, in image pixels, of the samples `nearestOnTrack` starts from. */
 const SAMPLE_PX = 2;
+
+/** The length of the vector (x, y), √(x² + y²), computed as `rails49-r49` computes it. */
+export function norm(x: number, y: number): number {
+  return Math.sqrt(x * x + y * y);
+}
 
 function derivativeAt(s: Segment, t: number): Point {
   const u = 1 - t;

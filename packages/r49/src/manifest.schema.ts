@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { R49Error, type FormatRule } from './rules.ts';
 import { STANDARD_GAUGE, SCALE_TO_RATIO, SCALES, type Scale } from './data.ts';
+import { norm } from './curve.ts';
 
 /**
  * Every valid scale name, in the order `data.json` defines them.
@@ -163,12 +164,12 @@ function calibrationPairs(calibration: ManifestData['layout']['calibration']): C
       if (b.world.z !== z) continue;
       if (unusable(z, h, zRef) !== null) continue;
 
-      const dPx = Math.hypot(a.px.x - b.px.x, a.px.y - b.px.y);
+      const dPx = norm(a.px.x - b.px.x, a.px.y - b.px.y);
       pairs.push({
         a,
         b,
         dPx: h === undefined ? dPx : dPx * ((h - z) / h),
-        dMm: Math.hypot(a.world.x - b.world.x, a.world.y - b.world.y),
+        dMm: norm(a.world.x - b.world.x, a.world.y - b.world.y),
       });
     }
   }

@@ -63,7 +63,7 @@ def segment(a: TrackNode, b: TrackNode) -> Segment:
     each control point lies along its node's heading, at ``d / (3 · cos²(φ / 4))``,
     with ``d`` the distance from ``a`` to ``b`` and ``φ`` the turn brought into
     (−π, π]."""
-    d = math.hypot(b.x - a.x, b.y - a.y)
+    d = norm(b.x - a.x, b.y - a.y)
     h = d / (3 * math.cos(wrap_angle(b.heading - a.heading) / 4) ** 2)
     return Segment(
         p0=Point(x=a.x, y=a.y),
@@ -101,9 +101,9 @@ def nearest_on_track(tracks: Sequence[Track], at: Point) -> NearestPoint | None:
     for index, track in enumerate(tracks):
         for i, (a, b) in enumerate(pairwise(track.nodes)):
             s = segment(a, b)
-            n = max(4, math.ceil(math.hypot(b.x - a.x, b.y - a.y) / _SAMPLE_PX))
+            n = max(4, math.ceil(norm(b.x - a.x, b.y - a.y) / _SAMPLE_PX))
             for k in range(n + 1):
-                d = math.hypot(*offset(s, k / n))
+                d = norm(*offset(s, k / n))
                 if d < best_d:
                     best, best_d = (index, i, s, k / n, 1 / n), d
     if best is None:
@@ -127,7 +127,7 @@ def nearest_on_track(tracks: Sequence[Track], at: Point) -> NearestPoint | None:
         along=i + t,
         point=Point(x=x, y=y),
         heading=heading_at(s, t),
-        distance=math.hypot(x - at.x, y - at.y),
+        distance=norm(x - at.x, y - at.y),
     )
 
 
@@ -141,8 +141,7 @@ def distance_along(track: Track, a: float, b: float, dpt: float) -> float:
     lo, hi = min(a, b), max(a, b)
     direct = _arc_length(nodes, lo, hi)
     end = len(nodes) - 1
-    dx, dy = nodes[end].x - nodes[0].x, nodes[end].y - nodes[0].y
-    gap = math.sqrt(dx * dx + dy * dy)
+    gap = norm(nodes[end].x - nodes[0].x, nodes[end].y - nodes[0].y)
     if gap > REACH_TRACK_WIDTHS * dpt:
         return direct
     way_round = _arc_length(nodes, hi, end) + gap + _arc_length(nodes, 0, lo)
@@ -164,9 +163,15 @@ def _arc_length(nodes: Sequence[TrackNode], lo: float, hi: float) -> float:
         for k in range(_SIMPSON_STEPS + 1):
             weight = 1 if k in (0, _SIMPSON_STEPS) else 4 if k % 2 else 2
             vx, vy = _derivative(s, t0 + k * h)
-            total += weight * math.sqrt(vx * vx + vy * vy)
+            total += weight * norm(vx, vy)
         length += total * h / 3
     return length
+
+
+def norm(x: float, y: float) -> float:
+    """The length of the vector (x, y), √(x² + y²), computed as @rails49/r49
+    computes it."""
+    return math.sqrt(x * x + y * y)
 
 
 def _point(s: Segment, t: float) -> tuple[float, float]:
