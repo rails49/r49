@@ -1,0 +1,19 @@
+{
+  "description": "No exclusion zones: no point is in a zone.",
+  "points": [
+    {
+      "at": {
+        "x": 0,
+        "y": 0
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 50
+      },
+      "in": false
+    }
+  ]
+}

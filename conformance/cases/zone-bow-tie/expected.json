@@ -1,0 +1,54 @@
+{
+  "description": "A polygon that crosses itself at (50, 50): its two diagonals and two sides of the square from (0, 0) to (100, 100) enclose a left and a right triangle, each wound once, in opposite senses. A point in either triangle is in; (50, 50), where the edges cross, is on an edge and in; a point above or below the crossing, between the triangles, is out.",
+  "points": [
+    {
+      "at": {
+        "x": 20,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 80,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 20
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 80
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 0,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 150,
+        "y": 50
+      },
+      "in": false
+    }
+  ]
+}

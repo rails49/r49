@@ -1,0 +1,89 @@
+{
+  "description": "A square from (0, 0) to (100, 100). A point inside is in, a point outside is out, and a point on an edge or a vertex is in. A point on the line through an edge, beyond the square, is out.",
+  "points": [
+    {
+      "at": {
+        "x": 50,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 150,
+        "y": 50
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": -1,
+        "y": 50
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 101
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 100,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 0
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 0,
+        "y": 30
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 0,
+        "y": 0
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 100,
+        "y": 100
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 150,
+        "y": 0
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": -50,
+        "y": 100
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 100,
+        "y": -0.5
+      },
+      "in": false
+    }
+  ]
+}

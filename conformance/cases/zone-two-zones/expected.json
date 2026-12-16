@@ -1,0 +1,33 @@
+{
+  "description": "Two squares side by side. A point in either is in a zone; a point between them is in none.",
+  "points": [
+    {
+      "at": {
+        "x": 50,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 250,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 150,
+        "y": 50
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 200,
+        "y": 50
+      },
+      "in": true
+    }
+  ]
+}

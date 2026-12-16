@@ -1,0 +1,33 @@
+{
+  "description": "A five-pointed star drawn as one polygon through every second point: (50, 0), (79, 90), (3, 35), (97, 35), (21, 90). Its middle, a pentagon bounded by y = 35 above and by edges that meet at (50, 69) below, is wound twice: (50, 50) is in it and in the zone. (50, 15), in the top point of the star between the edges from (50, 0), is wound once and in. (50, 80), below the middle between the two lower points, is wound zero times and out, as is (5, 5).",
+  "points": [
+    {
+      "at": {
+        "x": 50,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 15
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 80
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 5,
+        "y": 5
+      },
+      "in": false
+    }
+  ]
+}

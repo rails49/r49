@@ -1,0 +1,5 @@
+{
+  "description": "An exclusion zone with no points key.",
+  "result": "reject",
+  "rule": "manifest/schema"
+}

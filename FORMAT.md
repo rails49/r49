@@ -54,9 +54,9 @@ one. It writes an image before its label file, and `manifest.json` last, and
 writes only the files whose content changed: a changed label writes that
 image's label file, and a moved sensor writes `sensors.json`.
 
-One archive is one layout seen from one camera position. Calibration, tracks
-and sensors belong to the layout, not to an image, so every image in an archive
-shares them.
+One archive is one layout seen from one camera position. Calibration, tracks,
+exclusion zones and sensors belong to the layout, not to an image, so every
+image in an archive shares them.
 
 ## The manifest
 
@@ -79,6 +79,9 @@ shares them.
         "nodes": [ { "x": 0, "y": 0, "heading": 0 }, { "x": 100, "y": 0, "heading": 0 } ],
         "clicks": [ { "x": 0, "y": 0, "straight": true }, { "x": 100, "y": 0 } ]  // optional, reads as []; straight optional
       }
+    ],
+    "exclusion_zones": [                                  // optional, reads as []
+      { "points": [ { "x": 0, "y": 0 }, { "x": 100, "y": 0 }, { "x": 50, "y": 80 } ] }
     ]
   },
   "camera": { "resolution": { "width": 1920, "height": 1080 }, "model": "…" },  // model optional
@@ -102,8 +105,8 @@ down. Layout positions are in millimetres.
 | `reference` | string | The reference image's filename: one segment, at the archive's root. It is not empty, `.` or `..`, and does not end in `.json`. |
 
 The **reference image** is the image the layout is drawn on: the calibration
-points and the tracks are positions in it. It is an image of the archive like
-any other, and may have a label file.
+points, the tracks and the exclusion zones are positions in it. It is an image
+of the archive like any other, and may have a label file.
 
 The format asks only that an `id` be a non-empty string. How a writer mints one
 is the writer's choice. A change to the reference image, the calibration, the
@@ -118,6 +121,7 @@ gives a new `id`.
 | `scale` | a scale name from [Scales and gauge](#scales-and-gauge) | The modelling scale. Required, with no default: DPT depends on it. |
 | `calibration` | object | The reference points that fix DPT. |
 | `tracks` | array of track | The layout's tracks, each a line along its middle, drawn once and shared by every image. |
+| `exclusion_zones` | array of exclusion zone, optional | The parts of the picture not used for training. Absent reads as `[]`. |
 
 ### `layout.calibration`
 
@@ -193,6 +197,30 @@ through A and B, for turns up to 90°.
 the nearest point on a set of tracks as `nearestOnTrack`, and an angle brought
 into (−π, π] as `wrapAngle`; `rails49-r49` names them `segment`, `point_at`,
 `heading_at`, `nearest_on_track` and `wrap_angle`.
+
+### Exclusion zone
+
+| Field | Type | Meaning |
+| :--- | :--- | :--- |
+| `points` | array of `{ x, y }`, numbers, at least three | The polygon's points in the reference image, in order. The last joins the first, so the polygon is closed. Points may lie outside the frame. |
+
+An **exclusion zone** is a part of the picture that is not used for training,
+because the track there is hidden, obstructed or badly lit. A layout has any
+number of them. A track may run through one.
+
+A point is in a zone when it lies on one of the polygon's edges, a point of the
+polygon included, or when the polygon winds around it a number of times other
+than zero. The winding number counts how often the edges, followed from the
+first point through each in turn and back, go around the point: once for each
+turn one way, minus once for each turn the other way. A polygon that crosses
+itself therefore covers every part it encloses, and a part it encloses twice,
+such as the middle of a five-pointed star drawn in one line, is in. A point is
+in an exclusion zone when it is in any of the layout's zones.
+
+`@rails49/r49` answers this as `inExclusionZone`; `rails49-r49` names it
+`in_exclusion_zone`.
+
+An exclusion zone has no `id` and no name. Nothing refers to a single zone.
 
 ### `camera`
 
@@ -325,6 +353,7 @@ file: the manifest, a label file and the sensors file.
 | `manifest/duplicate-id` | two sensors, or two labels in one image, share an `id`. |
 | `manifest/provenance` | a label's `provenance` is missing or not one of the three, or `proposed_by` is present on `human`, or missing or empty on `proposed` or `corrected`. |
 | `manifest/filename` | the manifest's `reference` is not one segment, or is empty, `.` or `..`, or ends in `.json`, in an archive or a bare manifest. |
+| `manifest/exclusion-zone` | an exclusion zone has fewer than three points. |
 | `manifest/schema` | any other field is missing, has the wrong type or is out of range: no `scale`, an unknown scale name, no `id` or an empty one, no `reference`, a `camera_height_mm` of 0 or below, a non-integer resolution, a track of one node or with two consecutive nodes at one position, a node with no `heading`, a track whose last click is `straight`, a sensors file with no `sensors`, a number too large to be finite such as `1e999`. |
 
 Two rules are about the files, and a reader reports them instead of refusing
