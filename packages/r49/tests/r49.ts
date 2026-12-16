@@ -17,6 +17,7 @@ export const {
   getDPT,
   getDPTResidual,
   headingAt,
+  inExclusionZone,
   memoryFiles,
   nearestOnTrack,
   pointAt,

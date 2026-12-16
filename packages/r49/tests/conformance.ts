@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ArchiveFiles, Image, ImageMismatch, Point, Sensor, Track } from '../src/index.ts';
+import type { ArchiveFiles, ExclusionZone, Image, ImageMismatch, Point, Sensor, Track } from '../src/index.ts';
 import {
   R49Archive,
   R49Error,
@@ -8,6 +8,7 @@ import {
   getDPT,
   getDPTResidual,
   headingAt,
+  inExclusionZone,
   memoryFiles,
   nearestOnTrack,
   pointAt,
@@ -23,7 +24,7 @@ import {
  */
 
 /** A case's `expected.json`. */
-export type Expected = ArchiveExpected | TrackExpected;
+export type Expected = ArchiveExpected | TrackExpected | ZoneExpected;
 
 /** The `expected.json` of a case whose input is an archive or a manifest. */
 export type ArchiveExpected = { description?: string } & (
@@ -35,6 +36,7 @@ export type ArchiveExpected = { description?: string } & (
       image_mismatches?: ImageMismatch[];
       images?: ReadImage[];
       sensors?: Sensor[];
+      exclusion_zones?: ExclusionZone[];
     }
   | { result: 'reject'; rule: string }
 );
@@ -50,6 +52,12 @@ export interface TrackExpected {
   tolerance: number;
 }
 
+/** The `expected.json` of a case whose input is `zones.json`. */
+export interface ZoneExpected {
+  description?: string;
+  points: { at: Point; in: boolean }[];
+}
+
 /** What this package made of a case's input. */
 export type Outcome =
   | {
@@ -57,6 +65,7 @@ export type Outcome =
       dpt: number | null;
       residual: number | null;
       imageMismatches: ImageMismatch[];
+      exclusionZones: ExclusionZone[];
       /** What was read; null for a bare manifest, which holds no images or sensors. */
       read: { images: ReadImage[]; sensors: Sensor[] } | null;
     }
@@ -66,7 +75,8 @@ export type Outcome =
 export type Case =
   | { name: string; input: { kind: 'archive'; path: string }; expected: ArchiveExpected }
   | { name: string; input: { kind: 'manifest'; bytes: Uint8Array }; expected: ArchiveExpected }
-  | { name: string; input: { kind: 'track'; tracks: Track[] }; expected: TrackExpected };
+  | { name: string; input: { kind: 'track'; tracks: Track[] }; expected: TrackExpected }
+  | { name: string; input: { kind: 'zones'; zones: ExclusionZone[] }; expected: ZoneExpected };
 
 type InputKind = Case['input']['kind'];
 
@@ -82,9 +92,9 @@ export function readCases(root: string): Case[] {
 /** @throws If the directory does not hold exactly one input and an `expected.json`. */
 export function readCase(root: string, name: string): Case {
   const dir = join(root, name);
-  const inputs = (['archive', 'manifest', 'track'] as const).filter(kind => existsSync(join(dir, INPUT_FILE[kind])));
+  const inputs = (['archive', 'manifest', 'track', 'zones'] as const).filter(kind => existsSync(join(dir, INPUT_FILE[kind])));
   if (inputs.length !== 1) {
-    throw new Error(`case ${name}: holds ${inputs.length} of archive.r49, manifest.json and track.json, not exactly one`);
+    throw new Error(`case ${name}: holds ${inputs.length} of archive.r49, manifest.json, track.json and zones.json, not exactly one`);
   }
   const kind = inputs[0];
   const path = join(dir, INPUT_FILE[kind]);
@@ -95,6 +105,10 @@ export function readCase(root: string, name: string): Case {
     const { tracks } = JSON.parse(new TextDecoder().decode(bytes)) as { tracks: Track[] };
     return { name, input: { kind, tracks }, expected: expected as TrackExpected };
   }
+  if (kind === 'zones') {
+    const zones = (JSON.parse(new TextDecoder().decode(bytes)) as { exclusion_zones: ExclusionZone[] }).exclusion_zones;
+    return { name, input: { kind, zones }, expected: expected as ZoneExpected };
+  }
   return { name, input: { kind, bytes }, expected: expected as ArchiveExpected };
 }
 
@@ -102,6 +116,7 @@ const INPUT_FILE: Record<InputKind, string> = {
   archive: 'archive.r49',
   manifest: 'manifest.json',
   track: 'track.json',
+  zones: 'zones.json',
 };
 
 /**
@@ -133,6 +148,7 @@ export async function judgeArchive(files: ArchiveFiles): Promise<Outcome> {
     dpt: getDPT(manifest),
     residual: getDPTResidual(manifest),
     imageMismatches: archive.imageMismatches(),
+    exclusionZones: manifest.layout.exclusion_zones ?? [],
     read: {
       images: archive.getImages().map(image => ({ ...image, checked: image.checked ?? [] })),
       sensors: archive.getSensors(),
@@ -171,6 +187,7 @@ function namedReference(bytes: Uint8Array): string | null {
  * agrees. A `dpt` or `residual` absent from `expected` is not checked; `null`
  * must be `null`; a number must be within `tolerance` of the outcome. The image
  * mismatches must be `image_mismatches`, in any order; absent, there are none.
+ * The exclusion zones must be `exclusion_zones`; absent, there are none.
  * For an archive, what was read must be `images` and `sensors`, which an
  * accepted archive's `expected.json` must hold.
  */
@@ -202,6 +219,8 @@ export function disagreements(expected: ArchiveExpected, outcome: Outcome): stri
   const want = sortedMismatches(expected.image_mismatches ?? []);
   const got = sortedMismatches(outcome.imageMismatches);
   if (want !== got) found.push(`expected image mismatches ${want}, got ${got}`);
+  const [wantZones, gotZones] = [canonical(expected.exclusion_zones ?? []), canonical(outcome.exclusionZones)];
+  if (wantZones !== gotZones) found.push(`expected exclusion zones ${wantZones}, got ${gotZones}`);
   if (outcome.read !== null) {
     for (const key of ['images', 'sensors'] as const) {
       if (expected[key] === undefined) {
@@ -268,4 +287,15 @@ export function trackDisagreements(expected: TrackExpected, tracks: readonly Tra
     heading(what, got.heading, n.heading);
   }
   return found;
+}
+
+/**
+ * Where this package's answer for the points of a zone case disagrees with
+ * `expected`, one line each; empty when it agrees.
+ */
+export function zoneDisagreements(expected: ZoneExpected, zones: readonly ExclusionZone[]): string[] {
+  return expected.points.flatMap(({ at, in: want }) => {
+    const got = inExclusionZone(zones, at);
+    return got === want ? [] : [`(${at.x}, ${at.y}): expected in ${want}, got ${got}`];
+  });
 }

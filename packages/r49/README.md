@@ -47,7 +47,7 @@ Installed with `npm install @rails49/r49`.
 ## Example
 
 ```typescript
-import { R49Archive, getDPT } from '@rails49/r49';
+import { R49Archive, getDPT, inExclusionZone } from '@rails49/r49';
 import { folderFiles } from '@rails49/r49/folder';
 import fs from 'node:fs';
 
@@ -61,6 +61,9 @@ const dpt = getDPT(manifest);
 
 // Every image in order of path, each with its labels
 for (const image of archive.getImages()) console.log(image.filename, image.labels.length);
+
+// Whether a point is in one of the layout's exclusion zones
+inExclusionZone(manifest.layout.exclusion_zones ?? [], { x: 640, y: 500 });
 
 // Modify, then write back
 archive.getImages()[0].labeled_complete = true;

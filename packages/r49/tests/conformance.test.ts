@@ -4,13 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { statSync } from 'node:fs';
 import { FORMAT_RULES, R49Archive, getDPT, getDPTResidual, memoryFiles } from './r49.ts';
 import type { ManifestData } from '../src/index.ts';
-import type { ArchiveExpected, TrackExpected } from './conformance.ts';
-import { disagreements, judge, judgeArchive, readCases, trackDisagreements } from './conformance.ts';
+import type { ArchiveExpected, TrackExpected, ZoneExpected } from './conformance.ts';
+import { disagreements, judge, judgeArchive, readCases, trackDisagreements, zoneDisagreements } from './conformance.ts';
 
 /**
  * Every case in `conformance/cases/`, run through this package. Cases assert
  * an outcome — accept or reject, the rule id, DPT, residual, image mismatches,
- * and for an archive the images and sensors read — and never a message: the id is the contract, the wording is not.
+ * the exclusion zones read, and for an archive the images and sensors read — and never a message: the id is the contract, the wording is not.
  * An archive case is read from its folder on disk through `folderFiles`.
  */
 
@@ -23,6 +23,8 @@ describe('conformance cases', () => {
     it(c.name, async () => {
       if (input.kind === 'track') {
         expect(trackDisagreements(c.expected as TrackExpected, input.tracks)).toEqual([]);
+      } else if (input.kind === 'zones') {
+        expect(zoneDisagreements(c.expected as ZoneExpected, input.zones)).toEqual([]);
       } else {
         expect(disagreements(c.expected as ArchiveExpected, await judge(input))).toEqual([]);
       }
@@ -35,7 +37,9 @@ describe('conformance cases', () => {
     expect(files.map(c => c.expected).filter(e => !('rule' in e) || e.rule !== 'archive/no-manifest')).toEqual([]);
   });
 
-  const verdicts = cases.flatMap(c => (c.input.kind === 'track' ? [] : [c.expected as ArchiveExpected]));
+  const verdicts = cases.flatMap(c =>
+    c.input.kind === 'track' || c.input.kind === 'zones' ? [] : [c.expected as ArchiveExpected],
+  );
   const rejected = new Set(verdicts.flatMap(e => (e.result === 'reject' ? [e.rule] : [])));
   const reported = new Set<string>(
     verdicts.flatMap(e => (e.result === 'accept' ? (e.image_mismatches ?? []) : [])).map(m => m.rule),
@@ -59,8 +63,8 @@ describe('conformance cases', () => {
 
 /**
  * The writer's side of the contract: whatever `save()` writes is an archive
- * every reader accepts, with the DPT, residual, images and sensors it was
- * written with.
+ * every reader accepts, with the DPT, residual, images, sensors and exclusion
+ * zones it was written with.
  */
 describe('archives the writer produces pass as cases', () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
@@ -106,6 +110,22 @@ describe('archives the writer produces pass as cases', () => {
       );
       b.labeled_complete = true;
     }],
+    ['an archive with exclusion zones', async archive => {
+      archive.setManifest({
+        version: 5,
+        id: 'aBcDeFgHiJk',
+        layout: {
+          scale: 'HO',
+          exclusion_zones: [
+            { points: [{ x: 10, y: 20 }, { x: 300.5, y: 20 }, { x: 150, y: 260 }] },
+            { points: [{ x: 1800, y: 900 }, { x: 2000, y: 900 }, { x: 2000, y: 1100 }, { x: 1800, y: 1100 }] },
+          ],
+        },
+        camera: { resolution: { width: 1920, height: 1080 } },
+        reference: 'a.jpg',
+      } as ManifestData);
+      await archive.addImage('a.jpg', jpeg);
+    }],
   ];
 
   for (const [what, build] of written) {
@@ -123,6 +143,7 @@ describe('archives the writer produces pass as cases', () => {
         tolerance: 0,
         images,
         sensors: archive.getSensors(),
+        exclusion_zones: manifest.layout.exclusion_zones,
       } as const;
       expect(disagreements(expected, await judgeArchive(memoryFiles(files)))).toEqual([]);
     });
