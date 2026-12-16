@@ -1,0 +1,61 @@
+{
+  "description": "A square from (0, 0) to (100, 100) with a notch cut up from its lower edge to the vertex (50, 50). Both edges at (50, 50) lie below it, so the outline turns back there. On the line y = 50, the zone runs from x = 0 to x = 100, touching the notch at (50, 50): (25, 50), (75, 50) and the vertex itself are in, and (-10, 50) and (110, 50) are out. On the line y = 75 the notch runs from x = 25 to x = 75, so (50, 75) is out and (10, 75) and (90, 75) are in.",
+  "points": [
+    {
+      "at": {
+        "x": -10,
+        "y": 50
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 25,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 75,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 110,
+        "y": 50
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 75
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 10,
+        "y": 75
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 90,
+        "y": 75
+      },
+      "in": true
+    }
+  ]
+}

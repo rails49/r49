@@ -213,9 +213,10 @@ polygon included, or when the polygon winds around it a number of times other
 than zero. The winding number counts how often the edges, followed from the
 first point through each in turn and back, go around the point: once for each
 turn one way, minus once for each turn the other way. A polygon that crosses
-itself therefore covers every part it encloses, and a part it encloses twice,
-such as the middle of a five-pointed star drawn in one line, is in. A point is
-in an exclusion zone when it is in any of the layout's zones.
+itself covers each part it winds around a number of times other than zero. A
+part it goes around twice the same way, such as the middle of a five-pointed
+star drawn in one line, is in. A part it goes around once each way is out. A
+point is in an exclusion zone when it is in any of the layout's zones.
 
 `@rails49/r49` answers this as `inExclusionZone`; `rails49-r49` names it
 `in_exclusion_zone`.
