@@ -1,6 +1,6 @@
 {
   "name": "@rails49/r49",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Read and write .r49 layout archives",
   "license": "MIT",
   "repository": {
