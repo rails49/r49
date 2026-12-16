@@ -1,0 +1,61 @@
+{
+  "description": "A triangle through (0, 0), (100, 50) and (0, 100). At (100, 50) one edge comes from above and the other goes on below, so the outline passes through the line y = 50 at a vertex. On that line the triangle runs from x = 0 to x = 100: (-10, 50) and (110, 50), on either side of it, are out, and (50, 50) and the vertex are in. Level with the vertices (0, 0) and (0, 100), (-10, 0), (110, 0), (-10, 100) and (110, 100) are out.",
+  "points": [
+    {
+      "at": {
+        "x": -10,
+        "y": 50
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 110,
+        "y": 50
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 100,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": -10,
+        "y": 0
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 110,
+        "y": 0
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": -10,
+        "y": 100
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 110,
+        "y": 100
+      },
+      "in": false
+    }
+  ]
+}

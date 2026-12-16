@@ -1,0 +1,26 @@
+{
+  "description": "A polygon that goes around the square from (0, 0) to (100, 100) one way, then around the square from (30, 30) to (60, 60) the other way, and closes from (30, 80) to (0, 0), crossing itself at (30, 60) and (22.5, 60). (45, 45) is inside both squares, wound once each way: a ray from it to the right crosses the edge at x = 60 going up and the edge at x = 100 going down, so the winding number is 0 and the point is out. (80, 50) and (45, 70) are inside the outer square only: their rays cross only the edge at x = 100, and they are in.",
+  "points": [
+    {
+      "at": {
+        "x": 45,
+        "y": 45
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 80,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 45,
+        "y": 70
+      },
+      "in": true
+    }
+  ]
+}
