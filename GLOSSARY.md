@@ -116,8 +116,11 @@ A gap not marked straight. See [FORMAT § Click](FORMAT.md#click).
 **Place**:
 Where a point lies along a track: from 0 at its first node to one less than its number of nodes at its last. See [FORMAT § A place on a track](FORMAT.md#a-place-on-a-track).
 
+**Reach**:
+How near a track a sensor must be to lie on it: 1.5 track widths, which is 1.5 · DPT image pixels, the reach itself included. See [FORMAT § A block's length](FORMAT.md#a-blocks-length).
+
 **Closed track**:
-A track whose first and last nodes lie within 1.5 track widths of each other. The distance along it is the shorter way round. See [FORMAT § The distance along a track](FORMAT.md#the-distance-along-a-track).
+A track whose first and last nodes lie within the reach of each other. The distance along it is the shorter way round. See [FORMAT § The distance along a track](FORMAT.md#the-distance-along-a-track).
 _Avoid_: loop, oval
 
 ### Calibration

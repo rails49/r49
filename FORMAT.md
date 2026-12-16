@@ -55,8 +55,8 @@ writes only the files whose content changed: a changed label writes that
 image's label file, and a moved sensor writes `sensors.json`.
 
 One archive is one layout seen from one camera position. Calibration, tracks,
-exclusion zones, sensors and blocks belong to the layout, not to an image, so every
-image in an archive shares them.
+exclusion zones, sensors and blocks belong to the layout, not to an image, so
+every image in an archive shares them.
 
 ## The manifest
 
@@ -496,10 +496,21 @@ A **place** on a track of `n` nodes is a number from 0 at its first node to
 `n − 1` at its last. Its whole part `i` names the segment from node `i` to node
 `i + 1`, and its fraction is `t` on that segment. The place of a point on a
 set of tracks is the place of the nearest point on them, which
-`nearestOnTrack` gives as `along`.
+`nearestOnTrack` finds and gives as `along`:
 
-A sensor **lies on a track** when the nearest point on the layout's tracks is
-within the reach of it. It lies on that point's track, at its place.
+1. Each segment, track by track and segment by segment in stored order, is
+   sampled at `t = k / m` for `k = 0 … m`, where `m` is `max(4, ⌈d / 2⌉)` and
+   `d` is the distance between the segment's nodes. The sample nearest the
+   point is kept; on a tie, the first, so the first track and the first
+   segment.
+2. On that segment, `t` is refined by bisection, 60 times, between the
+   samples on either side of the kept one, brought into [0, 1]: where
+   `(P(t) − point) · P′(t)` is negative the lower end moves to the middle,
+   and otherwise the upper end does. The place is at the middle of the last
+   interval.
+
+A sensor **lies on a track** when the point found is within the reach of it,
+the reach itself included. It lies on that point's track, at its place.
 
 ### The distance along a track
 
@@ -554,9 +565,12 @@ For a block whose sensors are `A` and `B`:
    the length is `(px / DPT) · gauge`, with `gauge` the model's track gauge in
    mm, rounded to the nearest whole mm; a half rounds up.
 
-Two implementations that follow these steps in double precision differ by far
-less than 10⁻⁹ mm, so they give the same whole mm unless the length is that
-close to a half.
+Two implementations that follow these steps in double precision give the same
+answer except where rounding decides it, and there they can differ: a sensor
+equally near two tracks, or two parts of one track, or at the reach, to within
+about 10⁻¹² px; and a length within about 10⁻⁹ mm of a half. The curve's
+control points come from cosines and sines, whose last bit differs between
+languages for some headings.
 
 ## Corpus rules
 
