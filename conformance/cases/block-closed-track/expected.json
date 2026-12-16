@@ -1,0 +1,48 @@
+{
+  "description": "Two blocks on a closed track: four quarter turns of radius 400 about (960, 540), from (1360, 540) round through (960, 940), (560, 540) and (960, 140) to (1358.88, 510.03), 29.99 px from where it starts. That is within the reach, 1.5 × DPT = 49.48 px, so the track is closed. L1 runs from (1331, 390.4), near the end of the trace, to (1311, 731.8), near its start. Along the stored order it is 2160.1960 px; the other way round, from L1.A to the last node, across the 29.99 px between the ends, and from the first node to L1.B, it is 353.4025 px, the shorter: 176.7012 mm, which rounds to 177. L2 runs from (1176.1, 876.6) to (617.2, 746.2): 640.0893 px along the stored order against 1873.5092 px the other way round, so 320.0446 mm, which rounds to 320. The calibration is 2 px per mm. The lengths were computed by root finding and adaptive quadrature at 40 digits, not by either package.",
+  "result": "accept",
+  "dpt": 32.98850574712644,
+  "tolerance": 1e-09,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "L1.A",
+      "x": 1331,
+      "y": 390.4
+    },
+    {
+      "id": "L1.B",
+      "x": 1311,
+      "y": 731.8
+    },
+    {
+      "id": "L2.A",
+      "x": 1176.1,
+      "y": 876.6
+    },
+    {
+      "id": "L2.B",
+      "x": 617.2,
+      "y": 746.2
+    }
+  ],
+  "blocks": [
+    {
+      "name": "L1"
+    },
+    {
+      "name": "L2"
+    }
+  ],
+  "block_lengths": {
+    "L1": 177,
+    "L2": 320
+  }
+}

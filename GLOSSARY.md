@@ -75,6 +75,13 @@ _Avoid_: scene, configuration
 A point on the layout where occupancy must be reported, kept in the sensors file. See [FORMAT § The sensors file](FORMAT.md#the-sensors-file).
 _Avoid_: detector, block, marker
 
+**Block**:
+In control's words, a stretch of track between two sensors. In an archive, a name in the sensors file's list of blocks: the two sensors `<name>.A` and `<name>.B`, on one track. See [FORMAT § The sensors file](FORMAT.md#the-sensors-file).
+_Avoid_: section, segment
+
+**Block length**:
+The distance along its track from a block's `A` sensor to its `B` sensor, in whole mm at the reference height. It is computed, never stored, and there is none when the archive is not calibrated or the two sensors do not lie on one track. See [FORMAT § A block's length](FORMAT.md#a-blocks-length).
+
 **Exclusion zone**:
 A closed polygon in the reference image, one of any number in an archive, where the picture is not used for training, because the track is hidden, obstructed or badly lit. See [FORMAT § Exclusion zone](FORMAT.md#exclusion-zone).
 _Avoid_: mask, ignore region
@@ -105,6 +112,13 @@ A gap the person marked straight, by `straight` on the click that starts it. See
 
 **Free gap**:
 A gap not marked straight. See [FORMAT § Click](FORMAT.md#click).
+
+**Place**:
+Where a point lies along a track: from 0 at its first node to one less than its number of nodes at its last. See [FORMAT § A place on a track](FORMAT.md#a-place-on-a-track).
+
+**Closed track**:
+A track whose first and last nodes lie within 1.5 track widths of each other. The distance along it is the shorter way round. See [FORMAT § The distance along a track](FORMAT.md#the-distance-along-a-track).
+_Avoid_: loop, oval
 
 ### Calibration
 

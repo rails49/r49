@@ -1,0 +1,48 @@
+{
+  "description": "Two blocks on a straight track from (200, 500) to (1800, 500). The calibration is 2 px per mm at the reference height, so DPT is 2 × 1435 / 87 = 32.99 and the reach is 1.5 × DPT = 49.48 px. Each sensor lies on the track at its own x, however far off the line it is within the reach. S1 runs from x = 400 to x = 1601.2: 1201.2 px, 600.6 mm, which rounds to 601. S2 runs from x = 300 to x = 700.4: 400.4 px, 200.2 mm, which rounds to 200.",
+  "result": "accept",
+  "dpt": 32.98850574712644,
+  "tolerance": 1e-09,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "S1.A",
+      "x": 400,
+      "y": 505
+    },
+    {
+      "id": "S1.B",
+      "x": 1601.2,
+      "y": 492
+    },
+    {
+      "id": "S2.A",
+      "x": 300,
+      "y": 500
+    },
+    {
+      "id": "S2.B",
+      "x": 700.4,
+      "y": 510
+    }
+  ],
+  "blocks": [
+    {
+      "name": "S1"
+    },
+    {
+      "name": "S2"
+    }
+  ],
+  "block_lengths": {
+    "S1": 601,
+    "S2": 200
+  }
+}

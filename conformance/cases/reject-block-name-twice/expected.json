@@ -1,0 +1,5 @@
+{
+  "description": "The list of blocks names S twice. Both of its sensors exist.",
+  "result": "reject",
+  "rule": "manifest/block"
+}

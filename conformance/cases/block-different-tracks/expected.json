@@ -1,0 +1,62 @@
+{
+  "description": "Two straight tracks, at y = 300 and y = 700, from x = 100 to x = 1800, and a calibration of 2 px per mm, so the reach is 1.5 × DPT = 49.48 px. X has A on the first track and B on the second, so its sensors do not lie on one track. Y has A on the first track and B at (960, 500), 200 px from both, on no track. Z has both on the second track, from x = 400 to x = 1250.7: 850.7 px, 425.35 mm, which rounds to 425.",
+  "result": "accept",
+  "dpt": 32.98850574712644,
+  "tolerance": 1e-09,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "X.A",
+      "x": 500,
+      "y": 302
+    },
+    {
+      "id": "X.B",
+      "x": 900,
+      "y": 698
+    },
+    {
+      "id": "Y.A",
+      "x": 500,
+      "y": 300
+    },
+    {
+      "id": "Y.B",
+      "x": 960,
+      "y": 500
+    },
+    {
+      "id": "Z.A",
+      "x": 400,
+      "y": 703.5
+    },
+    {
+      "id": "Z.B",
+      "x": 1250.7,
+      "y": 697
+    }
+  ],
+  "blocks": [
+    {
+      "name": "X"
+    },
+    {
+      "name": "Y"
+    },
+    {
+      "name": "Z"
+    }
+  ],
+  "block_lengths": {
+    "X": "not-on-one-track",
+    "Y": "not-on-one-track",
+    "Z": 425
+  }
+}

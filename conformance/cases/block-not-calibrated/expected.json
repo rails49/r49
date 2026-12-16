@@ -1,0 +1,33 @@
+{
+  "description": "A block on a straight track in an archive with no reference points. DPT does not resolve, so the block has no length.",
+  "result": "accept",
+  "dpt": null,
+  "images": [
+    {
+      "filename": "a.jpg",
+      "labeled_complete": false,
+      "labels": [],
+      "checked": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "N.A",
+      "x": 400,
+      "y": 500
+    },
+    {
+      "id": "N.B",
+      "x": 1000,
+      "y": 500
+    }
+  ],
+  "blocks": [
+    {
+      "name": "N"
+    }
+  ],
+  "block_lengths": {
+    "N": "not-calibrated"
+  }
+}

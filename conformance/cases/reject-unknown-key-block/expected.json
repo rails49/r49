@@ -1,0 +1,5 @@
+{
+  "description": "A block with a key FORMAT.md does not define, length_mm.",
+  "result": "reject",
+  "rule": "manifest/unknown-key"
+}
