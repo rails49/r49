@@ -1,0 +1,33 @@
+{
+  "version": 5,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "HO",
+    "exclusion_zones": [
+      {
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 100,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 100
+          }
+        ],
+        "name": "tunnel"
+      }
+    ]
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "reference": "frame.jpg"
+}

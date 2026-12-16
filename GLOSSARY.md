@@ -18,7 +18,7 @@ _Avoid_: project, dataset
 An archive's `manifest.json`: its id, layout, camera and the filename of its reference image. It lists no images. See [FORMAT § The manifest](FORMAT.md#the-manifest).
 
 **Reference image**:
-The image at an archive's root that its layout is drawn on: the calibration points and the tracks are positions in it. The manifest names it. See [FORMAT § Root](FORMAT.md#root).
+The image at an archive's root that its layout is drawn on: the calibration points, the tracks and the exclusion zones are positions in it. The manifest names it. See [FORMAT § Root](FORMAT.md#root).
 _Avoid_: first image
 
 **Label file**:
@@ -74,6 +74,10 @@ _Avoid_: scene, configuration
 **Sensor**:
 A point on the layout where occupancy must be reported, kept in the sensors file. See [FORMAT § The sensors file](FORMAT.md#the-sensors-file).
 _Avoid_: detector, block, marker
+
+**Exclusion zone**:
+A closed polygon in the reference image, one of any number in an archive, where the picture is not used for training, because the track is hidden, obstructed or badly lit. See [FORMAT § Exclusion zone](FORMAT.md#exclusion-zone).
+_Avoid_: mask, ignore region
 
 **Scale**:
 The modelling scale of a layout (HO, N, Z, ...), which fixes its ratio to the prototype. See [FORMAT § Scales and gauge](FORMAT.md#scales-and-gauge).

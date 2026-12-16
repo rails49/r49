@@ -1,0 +1,5 @@
+{
+  "description": "An exclusion zone of two points.",
+  "result": "reject",
+  "rule": "manifest/exclusion-zone"
+}

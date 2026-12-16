@@ -1,0 +1,52 @@
+{
+  "version": 5,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "HO",
+    "exclusion_zones": [
+      {
+        "points": [
+          {
+            "x": 100,
+            "y": 100
+          },
+          {
+            "x": 300,
+            "y": 100
+          },
+          {
+            "x": 200,
+            "y": 250.5
+          }
+        ]
+      },
+      {
+        "points": [
+          {
+            "x": 1500,
+            "y": 600
+          },
+          {
+            "x": 2000,
+            "y": 600
+          },
+          {
+            "x": 2000,
+            "y": 1100
+          },
+          {
+            "x": 1500,
+            "y": 1000
+          }
+        ]
+      }
+    ]
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "reference": "frame.jpg"
+}

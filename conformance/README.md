@@ -23,6 +23,9 @@ Each directory under `cases/` is one case. It holds exactly one input:
   [FORMAT.md § Track](../FORMAT.md#track) gives it. The case is about the curve
   between nodes, [FORMAT.md § Node](../FORMAT.md#node), not about accepting or
   refusing: see [A track case](#a-track-case).
+* `zones.json`: exclusion zones, `{ "exclusion_zones": [...] }`, each a zone
+  as [FORMAT.md § Exclusion zone](../FORMAT.md#exclusion-zone) gives it. The
+  case is about which points are in a zone: see [A zone case](#a-zone-case).
 
 and `expected.json`, which for an archive or a manifest is:
 
@@ -45,7 +48,8 @@ and `expected.json`, which for an archive or a manifest is:
       "checked": []              // each checked point, with its reason if it has one
     }
   ],
-  "sensors": []                  // an accepted archive only: the sensors read
+  "sensors": [],                 // an accepted archive only: the sensors read
+  "exclusion_zones": []          // accept only: the exclusion zones read; absent means none
 }
 ```
 
@@ -58,6 +62,8 @@ A case **agrees** when:
   means not checked;
 * on accept, the image mismatches the implementation reports are
   `image_mismatches`, in any order, or none when it is absent;
+* on accept, the exclusion zones the implementation reads are
+  `exclusion_zones`, in that order, or none when it is absent;
 * for an accepted archive, the images the implementation reads are `images`,
   in that order, and its sensors are `sensors`. An image with no label file
   reads as not labeled complete, with no labels and no checked points. A key
@@ -100,15 +106,36 @@ track case **agrees** when:
 Every expected value in a track case comes from a closed form, worked in the
 case's `description`, never from an implementation's output.
 
+### A zone case
+
+Its `expected.json`:
+
+```jsonc
+{
+  "description": "…",            // what the case is about; not checked
+  "points": [                    // whether each point is in one of the zones
+    { "at": { "x": 50, "y": 50 }, "in": true }
+  ]
+}
+```
+
+A zone case **agrees** when, for each of `points`, the implementation says
+`at` is in one of the zones exactly when `in` is true. Each answer is worked
+in the case's `description` from
+[FORMAT.md § Exclusion zone](../FORMAT.md#exclusion-zone), never taken from an
+implementation's output.
+
 ## The cases
 
 The names say what each is about: `accept-*`; `reject-*`, named after the rule
 broken; `images-*` for an archive that loads and reports an image mismatch;
 `fit-*` for the calibration fit; `height-*` for the fit with a camera
-height; and the track cases, `curve-*` for points on the curve between nodes
-and `nearest-*` for the nearest point on a track.
-`accept-written-by-typescript` is an archive `@rails49/r49`'s writer wrote,
-with that package's DPT and residual.
+height; the track cases, `curve-*` for points on the curve between nodes
+and `nearest-*` for the nearest point on a track; and the zone cases,
+`zone-*`, for the points in an exclusion zone.
+`accept-written-by-typescript` and
+`accept-written-by-typescript-exclusion-zones` are archives `@rails49/r49`'s
+writer wrote, with that package's DPT and residual.
 `format-v5` is a frozen archive; it is never regenerated, and its
 [README](cases/format-v5/README.md) says why. `reject-version-4-archive` is a
 version 4 archive rails49/occupancy wrote, which every reader refuses as

@@ -17,11 +17,11 @@ see [Licences](#licences) for which paths are which.
 
 One folder named `*.r49`, in format version 5. `manifest.json` holds the
 layout: its scale, a calibration that ties pixels of the reference image to
-real millimetres, and its tracks. The reference image sits beside it and the
-other JPEGs under `images/`. Each image has a label file beside it, holding
-its cars, each a two-point span along the centerline of its visible part,
-carrying a record of who authored it. `sensors.json` holds sensor points, and
-the corpus holds none.
+real millimetres, its tracks and its exclusion zones. The reference image sits
+beside it and the other JPEGs under `images/`. Each image has a label file
+beside it, holding its cars, each a two-point span along the centerline of its
+visible part, carrying a record of who authored it. `sensors.json` holds
+sensor points, and the corpus holds none.
 
 **[FORMAT.md](FORMAT.md) defines the format in full**: every manifest field, the
 calibration fit, the rule ids, and which rules are the format's and which are

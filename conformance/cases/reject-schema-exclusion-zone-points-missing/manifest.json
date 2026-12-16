@@ -1,0 +1,17 @@
+{
+  "version": 5,
+  "id": "aBcDeFgHiJk",
+  "layout": {
+    "scale": "HO",
+    "exclusion_zones": [
+      {}
+    ]
+  },
+  "camera": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "reference": "frame.jpg"
+}

@@ -1,0 +1,44 @@
+{
+  "description": "Two exclusion zones: a triangle, and four points of which three lie outside the frame.",
+  "result": "accept",
+  "dpt": null,
+  "residual": null,
+  "exclusion_zones": [
+    {
+      "points": [
+        {
+          "x": 100,
+          "y": 100
+        },
+        {
+          "x": 300,
+          "y": 100
+        },
+        {
+          "x": 200,
+          "y": 250.5
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "x": 1500,
+          "y": 600
+        },
+        {
+          "x": 2000,
+          "y": 600
+        },
+        {
+          "x": 2000,
+          "y": 1100
+        },
+        {
+          "x": 1500,
+          "y": 1000
+        }
+      ]
+    }
+  ]
+}

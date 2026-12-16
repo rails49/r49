@@ -1,0 +1,54 @@
+{
+  "description": "A right triangle whose slanted edge runs from (100, 0) to (0, 100), the points with x + y = 100. (50, 50) and (25, 75) are on it and in; (51, 50) and (50, 50.5) have x + y > 100 and are out; (49, 50) has x + y < 100 and is in.",
+  "points": [
+    {
+      "at": {
+        "x": 50,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 25,
+        "y": 75
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 51,
+        "y": 50
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 50,
+        "y": 50.5
+      },
+      "in": false
+    },
+    {
+      "at": {
+        "x": 49,
+        "y": 50
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": 10,
+        "y": 10
+      },
+      "in": true
+    },
+    {
+      "at": {
+        "x": -10,
+        "y": 10
+      },
+      "in": false
+    }
+  ]
+}

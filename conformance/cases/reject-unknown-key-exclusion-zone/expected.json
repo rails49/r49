@@ -1,0 +1,5 @@
+{
+  "description": "An exclusion zone with a name, which the format does not define.",
+  "result": "reject",
+  "rule": "manifest/unknown-key"
+}
