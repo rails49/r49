@@ -8,6 +8,7 @@ Read-only: nothing here writes an archive.
 """
 
 from .archive import R49Archive, load
+from .block import BlockLengthReason, block_length
 from .calibration_fit import (
     CalibrationFit,
     CalibrationPair,
@@ -18,6 +19,7 @@ from .calibration_fit import (
 from .curve import (
     NearestPoint,
     Segment,
+    distance_along,
     heading_at,
     nearest_on_track,
     point_at,
@@ -29,6 +31,7 @@ from .errors import FORMAT_RULES, FormatRule, ImageMismatch, R49Error
 from .manifest import (
     MANIFEST_VERSION,
     VALID_SCALES,
+    Block,
     Calibration,
     Camera,
     CarLabel,
@@ -67,6 +70,8 @@ __all__ = [
     "FORMAT_RULES",
     "MANIFEST_VERSION",
     "VALID_SCALES",
+    "Block",
+    "BlockLengthReason",
     "Calibration",
     "CalibrationFit",
     "CalibrationPair",
@@ -98,7 +103,9 @@ __all__ = [
     "TrackNode",
     "VocabularyNode",
     "WorldPoint",
+    "block_length",
     "calibration_fit",
+    "distance_along",
     "heading_at",
     "in_exclusion_zone",
     "is_known_class",

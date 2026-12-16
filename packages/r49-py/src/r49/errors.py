@@ -15,6 +15,7 @@ FormatRule = Literal[
     "manifest/provenance",
     "manifest/filename",
     "manifest/exclusion-zone",
+    "manifest/block",
     "manifest/schema",
     "images/missing",
     "images/orphan",

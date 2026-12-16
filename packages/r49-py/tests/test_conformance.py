@@ -1,8 +1,9 @@
 """Every case in ``conformance/cases/``, run through this package.
 
 Cases assert an outcome (accept or reject, the rule id, DPT, residual, image
-mismatches, the exclusion zones read, and for an archive the images and sensors
-read) and never a message: the id is the contract, the wording is not.
+mismatches, the exclusion zones read, and for an archive the images, sensors and
+blocks read and the blocks' lengths) and never a message: the id is the
+contract, the wording is not.
 A case whose input is ``track.json`` asserts points on the curve between nodes
 and the nearest point on a track instead, and one whose input is ``zones.json``
 which points are in an exclusion zone.
@@ -41,6 +42,10 @@ class Outcome:
     read: dict[str, list[dict[str, Any]]] | None = None
     """The images and sensors read, as their files hold them; None for a bare
     manifest, which holds neither."""
+    blocks: tuple[dict[str, Any], ...] = ()
+    """The blocks read, as the sensors file holds them."""
+    block_lengths: dict[str, int | str] | None = None
+    """Each block's length in whole mm, or the reason there is none, by name."""
 
 
 def judge(case: Path) -> Outcome:
@@ -74,6 +79,7 @@ def judge_archive(source: str | os.PathLike[str]) -> Outcome:
     except r49.R49Error as err:
         return Outcome("reject", rule=err.rule)
     result = r49.calibration_fit(loaded.manifest)
+    sensors = {sensor.id: sensor for sensor in loaded.sensors}
     return Outcome(
         "accept",
         dpt=result.dpt,
@@ -84,6 +90,13 @@ def judge_archive(source: str | os.PathLike[str]) -> Outcome:
             "images": [as_file(image) for image in loaded.images],
             "sensors": [as_file(sensor) for sensor in loaded.sensors],
         },
+        blocks=tuple(as_file(block) for block in loaded.blocks),
+        block_lengths={
+            block.name: r49.block_length(
+                loaded.manifest, sensors[f"{block.name}.A"], sensors[f"{block.name}.B"]
+            )
+            for block in loaded.blocks
+        },
     )
 
 
@@ -91,7 +104,7 @@ def zones_as_files(manifest: r49.Manifest) -> tuple[dict[str, Any], ...]:
     return tuple(as_file(zone) for zone in manifest.layout.exclusion_zones)
 
 
-def as_file(model: r49.Image | r49.Sensor | r49.ExclusionZone) -> dict[str, Any]:
+def as_file(model: r49.Image | r49.Sensor | r49.Block | r49.ExclusionZone) -> dict[str, Any]:
     """A model as its file holds it, an absent optional key left out."""
     return model.model_dump(mode="json", by_alias=True, exclude_none=True)
 
@@ -136,6 +149,14 @@ def disagreements(expected: dict[str, Any], outcome: Outcome) -> list[str]:
                 found.append(f"an accepted archive's expected.json needs {key}")
             elif expected[key] != read:
                 found.append(f"expected {key} {expected[key]}, got {read}")
+        # A missing key means no blocks.
+        blocks = list(outcome.blocks)
+        if expected.get("blocks", []) != blocks:
+            found.append(f"expected blocks {expected.get('blocks')}, got {blocks}")
+        lengths = outcome.block_lengths or {}
+        for name, length in expected.get("block_lengths", {}).items():
+            if lengths.get(name) != length:
+                found.append(f"expected block {name} {length}, got {lengths.get(name)}")
     return found
 
 

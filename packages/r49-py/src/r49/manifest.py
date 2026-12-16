@@ -265,16 +265,38 @@ class Image(LabelFile):
     filename: str
 
 
+class Block(_Strict):
+    """A stretch of track between two sensors: those whose ids are
+    ``<name>.A`` and ``<name>.B``."""
+
+    name: _NonEmpty
+
+
 class SensorsFile(_Strict):
-    """``sensors.json``: the layout's sensors."""
+    """``sensors.json``: the layout's sensors and blocks."""
 
     sensors: list[Sensor]
+    blocks: list[Block] = []
 
     @field_validator("sensors")
     @classmethod
     def _unique_sensor_ids(cls, sensors: list[Sensor]) -> list[Sensor]:
         _unique_ids("sensor", sensors)
         return sensors
+
+    @model_validator(mode="after")
+    def _blocks_hold(self) -> SensorsFile:
+        ids = {sensor.id for sensor in self.sensors}
+        names = [block.name for block in self.blocks]
+        if len(set(names)) != len(names) or any(
+            f"{name}.A" not in ids or f"{name}.B" not in ids for name in names
+        ):
+            raise PydanticCustomError(
+                "block",
+                "a block's sensor <name>.A or <name>.B is not in the sensors file, "
+                "or two blocks share a name",
+            )
+        return self
 
 
 class Layout(_Strict):
@@ -366,7 +388,7 @@ def parse_sensors_file(data: bytes) -> SensorsFile:
     version.
 
     :raises R49Error: ``manifest/not-json``, ``manifest/unknown-key``,
-        ``manifest/duplicate-id`` or ``manifest/schema``.
+        ``manifest/duplicate-id``, ``manifest/block`` or ``manifest/schema``.
     """
     return _validate(SensorsFile, _json(data, "sensors.json"), "sensors.json")
 
@@ -435,6 +457,8 @@ def _rule(issues: list[ErrorDetails]) -> FormatRule:
         return "manifest/filename"
     if any(i["type"] == "exclusion_zone" for i in issues):
         return "manifest/exclusion-zone"
+    if any(i["type"] == "block" for i in issues):
+        return "manifest/block"
     return "manifest/schema"
 
 
