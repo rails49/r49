@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Literal
 
+from .curve import norm
 from .data import SCALE_TO_RATIO, STANDARD_GAUGE
 from .manifest import Calibration, Manifest
 
@@ -65,16 +66,19 @@ def calibration_fit(manifest: Manifest) -> CalibrationFit:
     left_out, pairs = _select(calibration)
     separations = [_separations(calibration, i, j) for i, j in pairs]
 
-    numerator = sum(d_px * d_mm for d_px, d_mm in separations)
-    denominator = sum(d_mm * d_mm for _, d_mm in separations)
+    # Added one by one in order, as @rails49/r49 adds them.
+    numerator = denominator = 0.0
+    for d_px, d_mm in separations:
+        numerator += d_px * d_mm
+        denominator += d_mm * d_mm
     scale = numerator / denominator if denominator != 0 else None
 
     dpt: float | None = None
     if scale is not None and (h is None or h > z_ref):
         # Without a camera height the fit already sits on the reference plane;
         # with one it is at layout zero, and this lifts it to the track.
-        at_reference = scale if h is None else scale * h / (h - z_ref)
-        dpt = at_reference * STANDARD_GAUGE / SCALE_TO_RATIO[manifest.layout.scale]
+        at_reference = scale if h is None else scale * (h / (h - z_ref))
+        dpt = at_reference * (STANDARD_GAUGE / SCALE_TO_RATIO[manifest.layout.scale])
 
     residual: float | None = None
     if scale is not None and len(separations) >= 2:
@@ -129,7 +133,7 @@ def _separations(calibration: Calibration, i: int, j: int) -> tuple[float, float
     is known, and its separation on the layout in mm."""
     a, b = calibration.points[i], calibration.points[j]
     h = calibration.camera_height_mm
-    d_px = math.hypot(a.px.x - b.px.x, a.px.y - b.px.y)
+    d_px = norm(a.px.x - b.px.x, a.px.y - b.px.y)
     if h is not None:
         d_px *= (h - a.world.z) / h
-    return d_px, math.hypot(a.world.x - b.world.x, a.world.y - b.world.y)
+    return d_px, norm(a.world.x - b.world.x, a.world.y - b.world.y)

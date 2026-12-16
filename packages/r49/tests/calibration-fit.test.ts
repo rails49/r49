@@ -34,6 +34,11 @@ const plane = (z: number, px = 100, mm = 10) => [
 ];
 
 describe('calibrationFit', () => {
+  it('gives the DPT rails49-r49 gives, to the last bit', () => {
+    // rails49-r49's tests/test_block.py holds the same calibration and number.
+    expect(dpt({ points: [cal([100, 50], [0, 0]), cal([1234.4, 767.6], [328, 380])] })).toBe(44.106341739114036);
+  });
+
   it('names the pairs the fit used, normalized to layout zero', () => {
     // 100 px over 10 mm at z = 85 under a 1150 mm camera: (1150 − 85)/1150 of
     // the imaged separation is what the fit sees.
