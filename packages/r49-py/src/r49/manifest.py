@@ -184,6 +184,23 @@ class Track(_Strict):
         return clicks
 
 
+class ExclusionZone(_Strict):
+    """A closed polygon in the reference image where the picture is not used for
+    training."""
+
+    points: list[Point]
+    """The polygon's points, in order; the last joins the first."""
+
+    @field_validator("points")
+    @classmethod
+    def _at_least_three(cls, points: list[Point]) -> list[Point]:
+        if len(points) < 3:
+            raise PydanticCustomError(
+                "exclusion_zone", "an exclusion zone needs at least three points"
+            )
+        return points
+
+
 Provenance = Literal["human", "proposed", "corrected"]
 """How a car label came to exist."""
 
@@ -269,6 +286,7 @@ class Layout(_Strict):
     scale: Scale
     calibration: Calibration = Field(default_factory=Calibration)
     tracks: list[Track] = []
+    exclusion_zones: list[ExclusionZone] = []
 
 
 class Resolution(_Strict):
@@ -321,7 +339,8 @@ def parse_manifest(data: bytes) -> Manifest:
     :meth:`r49.R49Archive.image_mismatches` reports the image rules.
 
     :raises R49Error: ``manifest/not-json``, ``manifest/version``,
-        ``manifest/unknown-key``, ``manifest/filename`` or ``manifest/schema``.
+        ``manifest/unknown-key``, ``manifest/filename``, ``manifest/exclusion-zone``
+        or ``manifest/schema``.
     """
     value = _json(data, "manifest.json")
     # A JSON value that is not an object has no version 5.
@@ -414,6 +433,8 @@ def _rule(issues: list[ErrorDetails]) -> FormatRule:
         return "manifest/duplicate-id"
     if any(i["type"] == "filename" for i in issues):
         return "manifest/filename"
+    if any(i["type"] == "exclusion_zone" for i in issues):
+        return "manifest/exclusion-zone"
     return "manifest/schema"
 
 

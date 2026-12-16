@@ -1,10 +1,11 @@
 """Every case in ``conformance/cases/``, run through this package.
 
 Cases assert an outcome (accept or reject, the rule id, DPT, residual, image
-mismatches, and for an archive the images and sensors read) and never a
-message: the id is the contract, the wording is not.
+mismatches, the exclusion zones read, and for an archive the images and sensors
+read) and never a message: the id is the contract, the wording is not.
 A case whose input is ``track.json`` asserts points on the curve between nodes
-and the nearest point on a track instead.
+and the nearest point on a track instead, and one whose input is ``zones.json``
+which points are in an exclusion zone.
 Every archive case is read from its folder, ``archive.r49``, but for one that
 holds a file there to be refused.
 ``conformance/README.md`` defines a case; this is the Python way of running one.
@@ -35,6 +36,8 @@ class Outcome:
     dpt: float | None = None
     residual: float | None = None
     image_mismatches: tuple[r49.ImageMismatch, ...] = ()
+    exclusion_zones: tuple[dict[str, Any], ...] = ()
+    """The exclusion zones read, as the manifest holds them."""
     read: dict[str, list[dict[str, Any]]] | None = None
     """The images and sensors read, as their files hold them; None for a bare
     manifest, which holds neither."""
@@ -56,7 +59,12 @@ def judge(case: Path) -> Outcome:
     except r49.R49Error as err:
         return Outcome("reject", rule=err.rule)
     result = r49.calibration_fit(parsed)
-    return Outcome("accept", dpt=result.dpt, residual=result.residual)
+    return Outcome(
+        "accept",
+        dpt=result.dpt,
+        residual=result.residual,
+        exclusion_zones=zones_of(parsed),
+    )
 
 
 def judge_archive(source: str | os.PathLike[str]) -> Outcome:
@@ -71,6 +79,7 @@ def judge_archive(source: str | os.PathLike[str]) -> Outcome:
         dpt=result.dpt,
         residual=result.residual,
         image_mismatches=tuple(loaded.image_mismatches()),
+        exclusion_zones=zones_of(loaded.manifest),
         read={
             "images": [as_file(image) for image in loaded.images],
             "sensors": [as_file(sensor) for sensor in loaded.sensors],
@@ -78,7 +87,11 @@ def judge_archive(source: str | os.PathLike[str]) -> Outcome:
     )
 
 
-def as_file(model: r49.Image | r49.Sensor) -> dict[str, Any]:
+def zones_of(manifest: r49.Manifest) -> tuple[dict[str, Any], ...]:
+    return tuple(as_file(zone) for zone in manifest.layout.exclusion_zones)
+
+
+def as_file(model: r49.Image | r49.Sensor | r49.ExclusionZone) -> dict[str, Any]:
     """A model as its file holds it, an absent optional key left out."""
     return model.model_dump(mode="json", by_alias=True, exclude_none=True)
 
@@ -110,6 +123,11 @@ def disagreements(expected: dict[str, Any], outcome: Outcome) -> list[str]:
     got = sorted((m.rule, m.filename) for m in outcome.image_mismatches)
     if want != got:
         found.append(f"expected image mismatches {want}, got {got}")
+
+    # A missing key means no exclusion zones.
+    zones = list(outcome.exclusion_zones)
+    if expected.get("exclusion_zones", []) != zones:
+        found.append(f"expected exclusion zones {expected.get('exclusion_zones')}, got {zones}")
 
     # An accepted archive's expected.json must hold what was read.
     if outcome.read is not None:
@@ -164,6 +182,17 @@ def track_disagreements(expected: dict[str, Any], tracks: list[r49.Track]) -> li
     return found
 
 
+def zone_disagreements(expected: dict[str, Any], zones: list[r49.ExclusionZone]) -> list[str]:
+    """Where this package's answer for the points of a zone case disagrees with
+    ``expected``, one line each."""
+    found: list[str] = []
+    for p in expected["points"]:
+        got = r49.in_exclusion_zone(zones, r49.Point.model_validate(p["at"]))
+        if got != p["in"]:
+            found.append(f"({p['at']['x']}, {p['at']['y']}): expected in {p['in']}, got {got}")
+    return found
+
+
 def expected_of(case: Path) -> dict[str, Any]:
     return json.loads((case / "expected.json").read_text(encoding="utf-8"))
 
@@ -173,14 +202,20 @@ def tracks_of(case: Path) -> list[r49.Track]:
     return [r49.Track.model_validate(track) for track in data["tracks"]]
 
 
+def zones_of_case(case: Path) -> list[r49.ExclusionZone]:
+    data = json.loads((case / "zones.json").read_text(encoding="utf-8"))
+    return [r49.ExclusionZone.model_validate(zone) for zone in data["exclusion_zones"]]
+
+
 ALL = sorted(path for path in CASES.iterdir() if path.is_dir())
 TRACK = [c for c in ALL if (c / "track.json").exists()]
-VERDICT = [c for c in ALL if c not in TRACK]
+ZONES = [c for c in ALL if (c / "zones.json").exists()]
+VERDICT = [c for c in ALL if c not in TRACK and c not in ZONES]
 FILE = [c for c in VERDICT if (c / "archive.r49").is_file()]
 
 
 def test_every_case_holds_one_input() -> None:
-    inputs = ("archive.r49", "manifest.json", "track.json")
+    inputs = ("archive.r49", "manifest.json", "track.json", "zones.json")
     assert [c.name for c in ALL if sum((c / name).exists() for name in inputs) != 1] == []
 
 
@@ -192,6 +227,11 @@ def test_case(case: Path) -> None:
 @pytest.mark.parametrize("case", TRACK, ids=[path.name for path in TRACK])
 def test_track_case(case: Path) -> None:
     assert track_disagreements(expected_of(case), tracks_of(case)) == []
+
+
+@pytest.mark.parametrize("case", ZONES, ids=[path.name for path in ZONES])
+def test_zone_case(case: Path) -> None:
+    assert zone_disagreements(expected_of(case), zones_of_case(case)) == []
 
 
 REJECTED = {expected_of(c)["rule"] for c in VERDICT if expected_of(c)["result"] == "reject"}

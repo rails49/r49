@@ -44,6 +44,9 @@ print(archive.sensors)                    # [] with no sensors.json
 for mismatch in archive.image_mismatches():   # empty when every file belongs
     print(mismatch.rule, mismatch.filename)
 
+zones = manifest.layout.exclusion_zones   # [] with none
+r49.in_exclusion_zone(zones, r49.Point(x=640, y=500))   # False with none
+
 r49.is_known_class("stock.loco.steam")    # True
 r49.CHECKED_REASONS                       # ("shadow or light", ..., "other")
 ```

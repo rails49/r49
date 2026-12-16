@@ -34,6 +34,7 @@ from .manifest import (
     CarLabel,
     CheckedPoint,
     Click,
+    ExclusionZone,
     Image,
     LabelFile,
     Layout,
@@ -59,6 +60,7 @@ from .vocabulary import (
     is_segment_prefix,
     vocabulary_subtypes,
 )
+from .zone import in_exclusion_zone
 
 __all__ = [
     "CHECKED_REASONS",
@@ -72,6 +74,7 @@ __all__ = [
     "CarLabel",
     "CheckedPoint",
     "Click",
+    "ExclusionZone",
     "FormatRule",
     "Image",
     "ImageMismatch",
@@ -97,6 +100,7 @@ __all__ = [
     "WorldPoint",
     "calibration_fit",
     "heading_at",
+    "in_exclusion_zone",
     "is_known_class",
     "is_segment_prefix",
     "load",
