@@ -134,7 +134,8 @@ contributors sent. [`read.py`](read.py) writes Python's outcome for each archive
 as JSON, and `readers` compares it with TypeScript's: accept or reject, the
 format rule on reject, and on accept DPT and residual within 1e-9, the image
 mismatches, and what was read: the image paths in order, each image's labels,
-checked points with their reasons and labeled complete, and the sensors. Any
+checked points with their reasons and labeled complete, the sensors and the
+exclusion zones. Any
 difference, or an archive only one side reported, exits 1.
 
 ```bash

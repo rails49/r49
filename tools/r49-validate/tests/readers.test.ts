@@ -38,6 +38,7 @@ const accept = (over: Partial<ReaderOutcome> = {}): ReaderOutcome => ({
   imageMismatches: [],
   images: [image()],
   sensors: [],
+  exclusionZones: [],
   ...over,
 });
 
@@ -78,7 +79,16 @@ describe('what the TypeScript package makes of an archive', () => {
       imageMismatches: [],
       images: [],
       sensors: [],
+      exclusionZones: [],
     });
+  });
+
+  it('holds the exclusion zones it read', async () => {
+    const path = 'conformance/cases/accept-written-by-typescript-exclusion-zones/archive.r49';
+    const files = folderFiles(fileURLToPath(new URL(`../../../${path}`, import.meta.url)));
+    const outcome = await readOutcome({ path, files });
+    expect(outcome.exclusionZones.map(zone => zone.points.length)).toEqual([4, 3]);
+    expect(outcome.exclusionZones[1].points[1]).toEqual({ x: 2000, y: 450 });
   });
 
   it('accepts an archive with a stray image and reports it', async () => {
@@ -150,6 +160,13 @@ describe('comparing the two readers', () => {
     const sensor = { id: 's1', x: 1, y: 2 };
     expect(readerDisagreements([accept({ sensors: [sensor] })], [accept()])).toEqual([
       `${CASE}: sensors are [{"id":"s1","x":1,"y":2}] in TypeScript, [] in Python`,
+    ]);
+  });
+
+  it('names exclusion zones that differ', () => {
+    const zone = { points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }] };
+    expect(readerDisagreements([accept({ exclusionZones: [zone] })], [accept()])).toEqual([
+      `${CASE}: exclusion zones are [{"points":[{"x":0,"y":0},{"x":10,"y":0},{"x":0,"y":10}]}] in TypeScript, [] in Python`,
     ]);
   });
 
