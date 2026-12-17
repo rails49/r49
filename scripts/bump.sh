@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Moves the r49 pin of the one repository, rails49/rails49, to <version> in its
 # checkout <dir>, with the one repository's own `scripts/r49_pin.py move`.
+# Waits first until npm and PyPI list <version>, and fails after 15 minutes.
 # Then pushes the branch r49/bump and opens the pull request from it, set to
 # merge once the required check is green. An open bump pull request is
 # updated in place. A checkout that already pins <version> gets no pull
@@ -11,6 +12,33 @@ dir=$1
 version=$2
 repo=rails49/rails49
 branch=r49/bump
+
+# Whether the package metadata at <url>, of type <accept>, passes the jq
+# <filter>. A failed request does not.
+lists() {
+  local url=$1 accept=$2 filter=$3
+  curl -fsS --max-time 10 -H "Accept: $accept" "$url" |
+    jq -e --arg version "$version" "$filter" > /dev/null
+}
+
+waited=0
+while true; do
+  missing=
+  lists https://registry.npmjs.org/@rails49%2fr49 \
+    application/vnd.npm.install-v1+json \
+    '.versions | has($version)' || missing=npm
+  lists https://pypi.org/simple/rails49-r49/ \
+    application/vnd.pypi.simple.v1+json \
+    '.versions | any(. == $version)' || missing="${missing:+$missing and }PyPI"
+  [ -n "$missing" ] || break
+  if [ "$waited" -ge 900 ]; then
+    echo "$version is not listed by $missing after 15 minutes" >&2
+    exit 1
+  fi
+  echo "$version is not yet listed by $missing"
+  sleep 15
+  waited=$((waited + 15))
+done
 
 cd "$dir"
 uv run scripts/r49_pin.py move "$version"
