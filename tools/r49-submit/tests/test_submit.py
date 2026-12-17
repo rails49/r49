@@ -846,6 +846,94 @@ def test_a_corrected_track_under_the_same_id_is_sent_and_named(
     assert (clone / CORPUS / "manifest.json").read_bytes() == corrected
 
 
+def zone(right: int) -> dict[str, Any]:
+    return {"points": [{"x": 0, "y": 0}, {"x": right, "y": 0}, {"x": 0, "y": 90}]}
+
+
+ZONES_DIFFER = f"{CORPUS}: its exclusion zones differ from the box's and were not sent.\n"
+
+
+def test_zones_that_differ_under_the_same_id_are_named_and_the_corpus_keeps_its_own(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    in_corpus = manifest(exclusion_zones=[zone(50)])
+    corpus_archive(clone, **{"manifest.json": in_corpus})
+    box_archive(box, **{"manifest.json": manifest(exclusion_zones=[zone(60)])}, **A)
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert len(github.opened) == 1
+    assert result.out.count(ZONES_DIFFER) == 1
+    assert (clone / CORPUS / "manifest.json").read_bytes() == in_corpus
+
+
+def test_zones_that_differ_are_named_when_there_is_nothing_else_to_submit(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    in_corpus = manifest(exclusion_zones=[zone(50)])
+    corpus_archive(clone, **{"manifest.json": in_corpus})
+    box_archive(box)
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert result.out == f"Nothing on the box to submit.\n{ZONES_DIFFER}"
+    assert github.opened == []
+    assert (clone / CORPUS / "manifest.json").read_bytes() == in_corpus
+
+
+@pytest.mark.parametrize(
+    ("in_corpus", "on_box"),
+    [
+        ({"exclusion_zones": [zone(50)]}, {"exclusion_zones": [zone(50)]}),
+        ({}, {"exclusion_zones": []}),
+    ],
+)
+def test_zones_that_are_equal_are_not_named(
+    clone: Path, box: Box, github: GitHub, in_corpus: dict[str, Any], on_box: dict[str, Any]
+) -> None:
+    corpus_archive(clone, **{"manifest.json": manifest(**in_corpus)})
+    box_archive(box, **{"manifest.json": manifest(**on_box)}, **A)
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert "exclusion zones" not in result.out
+
+
+def test_a_new_folder_takes_the_boxs_zones_and_names_no_difference(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    other = manifest(id="zYxWvUtSrQp", exclusion_zones=[zone(50)])
+    corpus_archive(clone, **{"manifest.json": other})
+    on_box = manifest(exclusion_zones=[zone(60)])
+    box_archive(box, **{"manifest.json": on_box}, **A)
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert (clone / NEW / "manifest.json").read_bytes() == on_box
+    assert "exclusion zones" not in result.out
+
+
+def test_zones_a_review_fix_of_the_run_makes_equal_are_not_named(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    corpus_archive(clone, **{"manifest.json": manifest(exclusion_zones=[zone(50)])})
+    commit(clone)
+    corrected = manifest(exclusion_zones=[zone(60)])
+    box_archive(box, **{"manifest.json": corrected})
+    box.copy = Copy(main_commit(remote), {"alice/yard.r49/manifest.json": corrected})
+    github.merges = False
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert len(github.opened) == 1
+    assert "exclusion zones" not in result.out
+
+
 def test_a_file_main_also_changed_stops_before_any_branch(
     clone: Path, box: Box, github: GitHub, remote: Path
 ) -> None:
