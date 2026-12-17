@@ -149,9 +149,11 @@ from the archive's root. CI refuses an
 entry that names no image in the corpus, and the removal of an entry whose
 image stays.
 
-- `r49-submit` holds out every fifth placement of an archive, with every image
-  of it. A placement is where the cars stand; images with the same placement
-  differ only in light.
+- `r49-submit` holds out every fifth placement, with every image of it. A
+  placement is where the cars stand; images with the same placement differ only
+  in light. The count runs over all archives with the same reference image.
+- A new image that shares a placement with an image in the corpus, in any
+  archive, goes to that image's side of the list.
 - Remove an entry only with its image, in the same pull request.
 - Never add an image that is already in the corpus.
 
