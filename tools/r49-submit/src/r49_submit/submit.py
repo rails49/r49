@@ -302,7 +302,8 @@ def _submit(address: str, env: Environment) -> int:
     _to_main(env)
     _clean(box, env)
     manifest_bytes = box.read("manifest.json")
-    id = r49.parse_manifest(manifest_bytes).id
+    manifest = r49.parse_manifest(manifest_bytes)
+    id = manifest.id
     waiting = env.github.open_pull_requests(f"r49-submit/{id}-")
     if waiting:
         env.out(f"{waiting[0]} is still open. The next run after its merge cleans the box.\n")
@@ -314,6 +315,7 @@ def _submit(address: str, env: Environment) -> int:
     fixes = _plan_fixes(box, held_out, env)
     if images is None and fixes is None:
         env.out("Nothing on the box to submit.\n")
+        _report_zones(manifest, env)
         _follow(box, env)
         return 0
     if fixes is not None and fixes.deleted:
@@ -327,6 +329,7 @@ def _submit(address: str, env: Environment) -> int:
         return code
     report = (images.report(env.cwd) if images else "") + (fixes.report() if fixes else "")
     env.out(report)
+    _report_zones(manifest, env)
 
     what = [_count(len(images.labeled), "image")] if images else []
     what += [_count(len(fixes.changed) + len(fixes.deleted), "review fix")] if fixes else []
@@ -347,6 +350,21 @@ def _submit(address: str, env: Environment) -> int:
     _clean(box, env)
     _follow(box, env)
     return 0
+
+
+def _report_zones(manifest: r49.Manifest, env: Environment) -> None:
+    """Names the archive in the clone with the id of the box's ``manifest`` when
+    its exclusion zones differ from the box's."""
+    for path in (env.cwd / "archives").glob("*/*.r49/manifest.json"):
+        held = _manifest_of(path.parent)
+        if (
+            held.id == manifest.id
+            and held.layout.exclusion_zones != manifest.layout.exclusion_zones
+        ):
+            env.out(
+                f"{path.parent.relative_to(env.cwd).as_posix()}: its exclusion zones differ "
+                "from the box's and were not sent.\n"
+            )
 
 
 def _plan_images(

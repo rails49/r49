@@ -64,30 +64,36 @@ It reads the box's archive through the occupancy service's list route,
    lists every deletion and asks first; an answer other than `yes` stops it
    with the clone as it was. It prints each archive whose manifest changed.
    With no image to send with labels and no fixes, it says there is nothing on
-   the box to submit and goes to step 11.
+   the box to submit and goes on with steps 9 and 12.
 8. It runs the validator over the archives and the held-out list as CI does,
    against the clone's `HEAD`.
-9. It commits the archives and the held-out list in one commit on a branch
-   from `main`, and pushes it to a branch `r49-submit/<id>-<commit>`. Whether
-   the push succeeds or fails, the clone is back on `main` at `origin/main`
-   with no commit of its own. It opens the pull request to `main` with `gh`,
-   with what it added in its description followed by the pull request
-   template, and turns on merge on green with rebase.
-10. It waits for the merge. When every check has passed and the pull request
+9. When the corpus, with the images and fixes of this run, holds an archive
+   with the box's id whose exclusion zones differ from those of the box's
+   archive, it prints a line that names the corpus archive and says its
+   exclusion zones differ from the box's and were not sent. It leaves the
+   corpus's zones as they are: they can be the newer ones, corrected in
+   review. The exit code does not change.
+10. It commits the archives and the held-out list in one commit on a branch
+    from `main`, and pushes it to a branch `r49-submit/<id>-<commit>`. Whether
+    the push succeeds or fails, the clone is back on `main` at `origin/main`
+    with no commit of its own. It opens the pull request to `main` with `gh`,
+    with what it added in its description followed by the pull request
+    template, and turns on merge on green with rebase.
+11. It waits for the merge. When every check has passed and the pull request
     waits for a review, it merges it with `gh pr merge <url> --rebase
     --admin`, which merges for a person the rule on `main` lets bypass. When
     `gh` refuses, the command ends with a line saying the pull request waits
     for the maintainer; the next run cleans the box. A failed check stops it.
     After the merge it deletes the branch, brings `main` to `origin/main` and
     does step 1 again.
-11. It has the box bring its copy of the corpus to `main` with
+12. It has the box bring its copy of the corpus to `main` with
     `POST <address>/corpus/main`. A box that keeps no copy answers 404, and
     the command goes on. A 409 says the copy holds changes not yet sent; the
     command prints it, and the copy stays where it is.
 
 It copies files as they are and writes no JSON. It prints what it deleted from
 the box, what it added, what it left alone, each held-out line it added, each
-review fix, and the pull request.
+review fix, exclusion zones that differ, and the pull request.
 
 Exit codes: 0 done, 1 refused with the clone unchanged, 2 the tool failed. A
 refusal is a clone not on `main`, with changes or ahead of `origin/main`, a
