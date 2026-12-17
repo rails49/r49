@@ -132,7 +132,9 @@ A zone case **agrees** when, for each of `points`, the implementation says
 `at` is in one of the zones exactly when `in` is true. Each answer is worked
 in the case's `description` from
 [FORMAT.md § Exclusion zone](../FORMAT.md#exclusion-zone), never taken from an
-implementation's output.
+implementation's output. The zones' points are whole numbers, and each point
+asked about is either on an edge exactly or well away from it, so rounding
+decides no answer.
 
 ## The cases
 
