@@ -1,0 +1,512 @@
+{
+  "labeled_complete": true,
+  "labels": [
+    {
+      "id": "0Swonufge7k",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 3544,
+        "y": 235
+      },
+      "p1": {
+        "x": 3414,
+        "y": 230
+      }
+    },
+    {
+      "id": "0Swoo6JEylk",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 3414,
+        "y": 230
+      },
+      "p1": {
+        "x": 3186,
+        "y": 221
+      }
+    },
+    {
+      "id": "0SwooRwReMa",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 3186,
+        "y": 221
+      },
+      "p1": {
+        "x": 3058,
+        "y": 216
+      }
+    },
+    {
+      "id": "0SwoofbSgV6",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 3058,
+        "y": 216
+      },
+      "p1": {
+        "x": 2830,
+        "y": 207
+      }
+    },
+    {
+      "id": "0SwoorBbpaK",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 2830,
+        "y": 207
+      },
+      "p1": {
+        "x": 2556,
+        "y": 198
+      }
+    },
+    {
+      "id": "0SwopTdP9w8",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 2650,
+        "y": 344
+      },
+      "p1": {
+        "x": 2388,
+        "y": 335
+      }
+    },
+    {
+      "id": "0SwopjTXFzM",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 2388,
+        "y": 335
+      },
+      "p1": {
+        "x": 2121,
+        "y": 325
+      }
+    },
+    {
+      "id": "0SwoptwQHKq",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 2121,
+        "y": 325
+      },
+      "p1": {
+        "x": 1856,
+        "y": 316
+      }
+    },
+    {
+      "id": "0Swoq2QyBcW",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1856,
+        "y": 316
+      },
+      "p1": {
+        "x": 1590,
+        "y": 303
+      }
+    },
+    {
+      "id": "0SwoqR2g7lI",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1590,
+        "y": 303
+      },
+      "p1": {
+        "x": 1336,
+        "y": 292
+      }
+    },
+    {
+      "id": "0SwoqYhqdVI",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1336,
+        "y": 292
+      },
+      "p1": {
+        "x": 1124,
+        "y": 282
+      }
+    },
+    {
+      "id": "0Swor0WXNpI",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1772,
+        "y": 505
+      },
+      "p1": {
+        "x": 1599,
+        "y": 499
+      }
+    },
+    {
+      "id": "0SworJP98FM",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1599,
+        "y": 499
+      },
+      "p1": {
+        "x": 1470,
+        "y": 494
+      }
+    },
+    {
+      "id": "0SworUACTuy",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1470,
+        "y": 494
+      },
+      "p1": {
+        "x": 1320,
+        "y": 488
+      }
+    },
+    {
+      "id": "0SworsqS08m",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1562,
+        "y": 770
+      },
+      "p1": {
+        "x": 1346,
+        "y": 637
+      }
+    },
+    {
+      "id": "0Swos3594z2",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1346,
+        "y": 637
+      },
+      "p1": {
+        "x": 1251,
+        "y": 577
+      }
+    },
+    {
+      "id": "0SwosM8XaLY",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1176,
+        "y": 417
+      },
+      "p1": {
+        "x": 1336,
+        "y": 424
+      }
+    },
+    {
+      "id": "0SwosXscgz2",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1336,
+        "y": 424
+      },
+      "p1": {
+        "x": 1456,
+        "y": 429
+      }
+    },
+    {
+      "id": "0Swosd5vo8W",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1456,
+        "y": 429
+      },
+      "p1": {
+        "x": 1581,
+        "y": 434
+      }
+    },
+    {
+      "id": "0SwosjsJjm4",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1581,
+        "y": 434
+      },
+      "p1": {
+        "x": 1699,
+        "y": 439
+      }
+    },
+    {
+      "id": "0SwossNiRRw",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1699,
+        "y": 439
+      },
+      "p1": {
+        "x": 1811,
+        "y": 444
+      }
+    },
+    {
+      "id": "0Swot57OVJQ",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1811,
+        "y": 444
+      },
+      "p1": {
+        "x": 1973,
+        "y": 451
+      }
+    },
+    {
+      "id": "0SwotCXEg1w",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1973,
+        "y": 451
+      },
+      "p1": {
+        "x": 2111,
+        "y": 457
+      }
+    },
+    {
+      "id": "0SwotMhflvE",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 2111,
+        "y": 457
+      },
+      "p1": {
+        "x": 2232,
+        "y": 462
+      }
+    },
+    {
+      "id": "0SwoteRt05I",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 2232,
+        "y": 462
+      },
+      "p1": {
+        "x": 2472,
+        "y": 472
+      }
+    },
+    {
+      "id": "0SwotnpV5bU",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 2472,
+        "y": 472
+      },
+      "p1": {
+        "x": 2673,
+        "y": 481
+      }
+    },
+    {
+      "id": "0SwotwNSBRw",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 2673,
+        "y": 481
+      },
+      "p1": {
+        "x": 2895,
+        "y": 490
+      }
+    },
+    {
+      "id": "0SwouPm4XeC",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1055,
+        "y": 947
+      },
+      "p1": {
+        "x": 713,
+        "y": 809
+      }
+    },
+    {
+      "id": "0SwoudN7Bxo",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 713,
+        "y": 809
+      },
+      "p1": {
+        "x": 380,
+        "y": 872
+      }
+    },
+    {
+      "id": "0SwouomByyW",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 380,
+        "y": 872
+      },
+      "p1": {
+        "x": 138,
+        "y": 1087
+      }
+    },
+    {
+      "id": "0Swov8nTqme",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 138,
+        "y": 1087
+      },
+      "p1": {
+        "x": 43,
+        "y": 1401
+      }
+    },
+    {
+      "id": "0SwovIkICQq",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 43,
+        "y": 1401
+      },
+      "p1": {
+        "x": 123,
+        "y": 1711
+      }
+    },
+    {
+      "id": "0SwovamO9my",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 123,
+        "y": 1711
+      },
+      "p1": {
+        "x": 369,
+        "y": 1942
+      }
+    },
+    {
+      "id": "0SwovyGGlvs",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 270,
+        "y": 1781
+      },
+      "p1": {
+        "x": 194,
+        "y": 1687
+      }
+    },
+    {
+      "id": "0SwowGpZnVY",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 194,
+        "y": 1687
+      },
+      "p1": {
+        "x": 135,
+        "y": 1554
+      }
+    },
+    {
+      "id": "0SwowYQ8fFQ",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 135,
+        "y": 1554
+      },
+      "p1": {
+        "x": 124,
+        "y": 1302
+      }
+    },
+    {
+      "id": "0SwoxERciBc",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1362,
+        "y": 1298
+      },
+      "p1": {
+        "x": 1457,
+        "y": 1378
+      }
+    },
+    {
+      "id": "0SwoxK2m8GW",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1457,
+        "y": 1378
+      },
+      "p1": {
+        "x": 1560,
+        "y": 1464
+      }
+    },
+    {
+      "id": "0SwoxbYVonI",
+      "class": "stock",
+      "provenance": "human",
+      "p0": {
+        "x": 1560,
+        "y": 1464
+      },
+      "p1": {
+        "x": 1767,
+        "y": 1639
+      }
+    }
+  ]
+}
