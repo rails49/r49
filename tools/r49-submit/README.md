@@ -43,14 +43,16 @@ It reads the box's archive through the occupancy service's list route,
    filename matches with other bytes. The reference image goes without its
    label file when another archive holds the same bytes, or when it is not
    labeled complete.
-6. It adds held-out lines to `archives/held-out.txt`. The archive's placements
-   in the corpus, and which of them are held out, come from the corpus's
+6. It adds held-out lines to `archives/held-out.txt`, for new images only. The
+   corpus's placements, and which of them are held out, come from the corpus's
    images alone; a new image changes neither. A new image that shares a
-   placement with a corpus image goes to that placement's side. When it shares
-   one with two corpus placements, it is held out if either is. The other new
-   images form new placements among themselves. In order of their first
-   image's path, they carry on the count of the corpus's placements, and every
-   fifth is held out with all its images.
+   placement with a corpus image, in any archive, goes to that placement's
+   side. When it shares one with two corpus placements, it is held out if
+   either is. The other new images form new placements among themselves. In
+   order of their first image's path, they carry on the count of the
+   placements in all corpus archives whose reference image has the same bytes
+   as the box's, and every fifth is held out with all its images. With no such
+   archive the count starts at 1.
 7. It takes the review fixes from the box's copy of the corpus, read at
    `GET <address>/corpus/changes`: the commit the copy is at, the files
    changed since and the files deleted since, each a path under `archives/`.
