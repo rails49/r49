@@ -99,7 +99,7 @@ down. Layout positions are in millimetres.
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
 | `version` | the integer `5` | The format version. See [Versions](#versions). |
-| `id` | non-empty string | The archive's identity. It names one reference image, calibration, set of tracks, scale and resolution. It is identity, not an address: renaming or moving the archive does not make it a different archive. |
+| `id` | non-empty string | The archive's identity. It names one reference image, calibration, set of tracks, scale and resolution. It is identity, not an address: renaming or moving the archive, or changing its exclusion zones, does not make it a different archive. |
 | `layout` | object | The layout the camera sees. |
 | `camera` | object | The camera the images were taken with. |
 | `reference` | string | The reference image's filename: one segment, at the archive's root. It is not empty, `.` or `..`, and does not end in `.json`. |
@@ -111,7 +111,8 @@ of the archive like any other, and may have a label file.
 The format asks only that an `id` be a non-empty string. How a writer mints one
 is the writer's choice. A change to the reference image, the calibration, the
 tracks, the scale or the resolution makes a different archive, which a writer
-gives a new `id`.
+gives a new `id`. A change to the exclusion zones does not: the archive keeps
+its `id`.
 
 ### `layout`
 
