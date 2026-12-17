@@ -107,8 +107,8 @@ export {
 
 //── Exclusion zones ──────────────────────────────────────────────────────────
 // Whether a point is in one of a layout's exclusion zones, as FORMAT.md
-// § Exclusion zone defines it.
-export { inExclusionZone } from './zone.ts';
+// § Exclusion zone defines it, and the parts of a span that are in none.
+export { inExclusionZone, spansOutsideZones } from './zone.ts';
 
 //── Blocks ───────────────────────────────────────────────────────────────────
 // A block's length in whole mm at the reference height, or the reason there

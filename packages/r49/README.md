@@ -47,7 +47,7 @@ Installed with `npm install @rails49/r49`.
 ## Example
 
 ```typescript
-import { R49Archive, blockLength, getDPT, inExclusionZone } from '@rails49/r49';
+import { R49Archive, blockLength, getDPT, inExclusionZone, spansOutsideZones } from '@rails49/r49';
 import { folderFiles } from '@rails49/r49/folder';
 import fs from 'node:fs';
 
@@ -64,6 +64,11 @@ for (const image of archive.getImages()) console.log(image.filename, image.label
 
 // Whether a point is in one of the layout's exclusion zones
 inExclusionZone(manifest.layout.exclusion_zones ?? [], { x: 640, y: 500 });
+
+// The parts of a car's span outside them: none, the span itself, or the rest of it
+for (const { p0, p1 } of archive.getImages()[0].labels) {
+  spansOutsideZones(manifest.layout.exclusion_zones ?? [], p0, p1);
+}
 
 // Each block's length in whole mm at the reference height, or the reason there
 // is none: 'not-calibrated' or 'not-on-one-track'
