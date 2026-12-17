@@ -18,7 +18,7 @@ from urllib.parse import unquote
 
 import pytest
 
-from r49_submit.submit import Environment, pull_request_state, run
+from r49_submit.submit import Environment, GhGitHub, pull_request_state, remote_of, run
 
 VALIDATOR = Path(__file__).resolve().parents[2] / "r49-validate" / "dist" / "cli.js"
 ID = "aBcDeFgHiJk"
@@ -228,9 +228,21 @@ class GitHub:
     def url(self, branch: str) -> str:
         return f"https://github.example.org/r49/pull/{self.opened.index(branch) + 1}"
 
+    def can_push(self) -> bool:
+        return True
+
+    def fork(self) -> str:
+        raise AssertionError("a person with write access needs no fork")
+
+    def sleep(self, seconds: float) -> None:
+        raise AssertionError("only a push to a fork is tried again")
+
     def open_pull_request(self, branch: str, title: str, body: str) -> str:
         self.opened.append(branch)
         return self.url(branch)
+
+    def open_pull_request_from_fork(self, owner: str, branch: str, title: str, body: str) -> str:
+        raise AssertionError("a person with write access opens it from r49's branch")
 
     def open_pull_requests(self, prefix: str) -> list[str]:
         return [self.url(b) for b in self.opened if b.startswith(prefix) and b not in self.merged]
@@ -311,6 +323,7 @@ def submit(clone: Path, box: Box, github: GitHub, answer: str = "yes") -> Result
             validator=["node", str(VALIDATOR)],
             github=github,
             ask=ask,
+            sleep=github.sleep,
             out=out.append,
             err=err.append,
         ),
@@ -1294,6 +1307,326 @@ def test_a_deleted_image_goes_with_its_label_file_when_the_box_lists_only_the_im
         f"D\t{CORPUS}/images/b.jpg.json",
         "M\tarchives/held-out.txt",
     ]
+
+
+R49 = "https://github.com/rails49/r49.git"
+
+
+class Outsider(GitHub):
+    """GitHub for a person without write access to r49. Their fork is the bare
+    repository ``forked``, which the clone reaches through the remote
+    ``name``. GitHub makes a fork in the background: one the person does not
+    have yet is there after ``seconds`` of waiting."""
+
+    def __init__(self, remote: Path, clone: Path, forked: Path) -> None:
+        super().__init__(remote)
+        self.clone = clone
+        self.forked = forked
+        self.name = "fork"
+        self.seconds = 10.0
+        self.slept = 0.0
+        self.closed: set[str] = set()
+
+    def make_fork(self) -> None:
+        git(self.remote, "clone", "-q", "--bare", str(self.remote), str(self.forked))
+
+    def branches(self) -> list[str]:
+        """The branches of the fork, without ``main``."""
+        names = git(self.forked, "branch", "--format=%(refname:short)").splitlines()
+        return [n for n in names if n != "main"]
+
+    def can_push(self) -> bool:
+        return False
+
+    def fork(self) -> str:
+        if self.name not in git(self.clone, "remote").splitlines():
+            git(self.clone, "remote", "add", self.name, str(self.forked))
+        return self.name
+
+    def sleep(self, seconds: float) -> None:
+        self.slept += seconds
+        if self.slept >= self.seconds and not self.forked.exists():
+            self.make_fork()
+
+    def open_pull_request(self, branch: str, title: str, body: str) -> str:
+        raise AssertionError("merge on green needs write access")
+
+    def open_pull_request_from_fork(self, owner: str, branch: str, title: str, body: str) -> str:
+        assert owner == "alice"
+        self.opened.append(branch)
+        return self.url(branch)
+
+    def open_pull_requests(self, prefix: str) -> list[str]:
+        closed = {self.url(b) for b in self.closed}
+        return [u for u in super().open_pull_requests(prefix) if u not in closed]
+
+    def merge(self) -> None:
+        branch = self.opened[-1]
+        git(self.remote, "fetch", "-q", str(self.forked), f"{branch}:main")
+        self.merged.add(branch)
+
+    def wait_for_merge(self, url: str) -> bool:
+        raise AssertionError("the command does not wait for the checks")
+
+    def merge_past_review(self, url: str) -> bool:
+        raise AssertionError("merging needs write access")
+
+
+@pytest.fixture
+def outsider(tmp_path: Path, remote: Path, clone: Path) -> Outsider:
+    """A person without write access and with no fork, whose clone's origin is r49."""
+    git(clone, "config", f"url.{remote}.insteadOf", R49)
+    git(clone, "remote", "set-url", "origin", R49)
+    return Outsider(remote, clone, tmp_path / "fork.git")
+
+
+WAITS = (
+    "Opened https://github.example.org/r49/pull/1\n"
+    "https://github.example.org/r49/pull/1 waits for the maintainer. Confirm the template's "
+    "three statements on its page. The next run after the merge cleans the box.\n"
+)
+
+
+def test_without_write_access_a_first_run_makes_a_fork_and_opens_the_pull_request_from_it(
+    clone: Path, box: Box, outsider: Outsider, remote: Path
+) -> None:
+    new_images_on_the_box(box)
+    before = files_under(box.root)
+
+    result = submit(clone, box, outsider)
+
+    assert result.code == 0, result.err
+    assert outsider.slept == outsider.seconds
+    assert outsider.branches() == outsider.opened
+    [branch] = outsider.opened
+    assert git(outsider.forked, "rev-list", "--count", f"main..{branch}").strip() == "1"
+    assert git(remote, "branch", "--format=%(refname:short)").splitlines() == ["main"]
+    assert result.out.endswith(WAITS)
+    assert files_under(box.root) == before
+    assert box.followed == 0
+    assert git(clone, "remote").splitlines() == ["fork", "origin"]
+    assert git(clone, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
+    assert git(clone, "rev-parse", "--abbrev-ref", "HEAD").strip() == "main"
+
+
+def test_without_write_access_a_run_pushes_to_the_fork_there_is_through_its_remote(
+    clone: Path, box: Box, outsider: Outsider
+) -> None:
+    new_images_on_the_box(box)
+    commit(clone)
+    outsider.make_fork()
+    outsider.name = "mine"
+    git(clone, "remote", "add", "mine", str(outsider.forked))
+
+    result = submit(clone, box, outsider)
+
+    assert result.code == 0, result.err
+    assert outsider.slept == 0
+    assert outsider.branches() == outsider.opened
+    assert result.out.endswith(WAITS)
+    assert git(clone, "remote").splitlines() == ["mine", "origin"]
+
+
+def test_a_push_to_a_fork_that_keeps_failing_stops_after_a_minute(
+    clone: Path, box: Box, outsider: Outsider, remote: Path
+) -> None:
+    new_images_on_the_box(box)
+    outsider.seconds = 61
+
+    with pytest.raises(RuntimeError, match="git push"):
+        submit(clone, box, outsider)
+
+    assert outsider.slept == 60
+    assert outsider.opened == []
+    assert git(clone, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
+    assert git(clone, "status", "--porcelain") == ""
+    assert git(clone, "branch", "--format=%(refname:short)").splitlines() == ["main"]
+
+
+def test_without_write_access_a_run_while_the_pull_request_is_open_says_how_to_send_changes(
+    clone: Path, box: Box, outsider: Outsider
+) -> None:
+    new_images_on_the_box(box)
+    submit(clone, box, outsider)
+
+    result = submit(clone, box, outsider)
+
+    assert result.code == 0, result.err
+    assert len(outsider.opened) == 1
+    assert result.out == (
+        "https://github.example.org/r49/pull/1 is still open. "
+        "The next run after its merge cleans the box.\n"
+        "To send changed labels or images, close the pull request and run r49-submit again: "
+        "it opens a new one.\n"
+    )
+
+
+def test_without_write_access_a_run_after_a_close_opens_a_new_pull_request(
+    clone: Path, box: Box, outsider: Outsider
+) -> None:
+    new_images_on_the_box(box)
+    submit(clone, box, outsider)
+    outsider.closed.add(outsider.opened[0])
+    write(box.root, {"images/a.jpg.json": labels(True, 120)})
+
+    result = submit(clone, box, outsider)
+
+    assert result.code == 0, result.err
+    assert "Opened https://github.example.org/r49/pull/2\n" in result.out
+    sent = git(outsider.forked, "show", f"{outsider.opened[1]}:{NEW}/images/a.jpg.json")
+    assert sent.encode() == labels(True, 120)
+
+
+def test_without_write_access_a_run_after_the_merge_cleans_the_box_and_keeps_the_branch(
+    clone: Path, box: Box, outsider: Outsider
+) -> None:
+    new_images_on_the_box(box)
+    submit(clone, box, outsider)
+    outsider.merge()
+
+    result = submit(clone, box, outsider)
+
+    assert result.code == 0, result.err
+    assert result.out == (
+        "deleted from the box (2)\n  images/a.jpg\n  images/b.jpg\n"
+        "Nothing on the box to submit.\n"
+    )
+    assert box.followed == 1
+    assert len(outsider.opened) == 1
+    assert outsider.branches() == outsider.opened
+
+
+def test_without_write_access_a_clone_of_the_fork_is_refused_before_it_fetches(
+    clone: Path, box: Box, outsider: Outsider
+) -> None:
+    new_images_on_the_box(box)
+    commit(clone)
+    # A fetch from this address fails, which would not be a refusal.
+    git(clone, "remote", "set-url", "origin", "https://github.invalid/alice/r49.git")
+
+    result = submit(clone, box, outsider)
+
+    assert result.code == 1
+    assert f"git remote set-url origin {R49}" in result.err
+    assert outsider.opened == []
+    assert git(clone, "remote").splitlines() == ["origin"]
+
+
+def test_with_write_access_the_branch_goes_to_origin_and_is_deleted_after_the_merge(
+    clone: Path, box: Box, github: GitHub, remote: Path
+) -> None:
+    new_images_on_the_box(box)
+    github.merges = False
+
+    submit(clone, box, github)
+
+    branches = git(remote, "branch", "--format=%(refname:short)").splitlines()
+    assert branches == ["main", *github.opened]
+    assert git(clone, "remote").splitlines() == ["origin"]
+
+    github.opened.clear()
+    git(remote, "branch", "-q", "-D", branches[1])
+    github.merges = True
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert len(github.opened) == 1
+    assert git(remote, "branch", "--format=%(refname:short)").splitlines() == ["main"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/rails49/r49",
+        "https://github.com/rails49/r49.git",
+        "https://alice@github.com/Rails49/r49.git",
+        "git@github.com:rails49/r49.git",
+        "ssh://git@github.com/rails49/r49.git",
+        "ssh://git@ssh.github.com:443/rails49/r49.git",
+    ],
+)
+def test_the_remote_of_a_repository_over_https_or_ssh(url: str) -> None:
+    remotes = (
+        "other\thttps://github.com/rails49/r49-old.git (fetch)\n"
+        "other\thttps://github.com/rails49/r49-old.git (push)\n"
+        f"mine\t{url} (fetch) [blob:none]\n"
+        f"mine\t{url} (push)\n"
+    )
+    assert remote_of(remotes, "rails49/r49") == "mine"
+    assert remote_of(remotes, "alice/r49") is None
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com.example.org/rails49/r49.git",
+        "https://example.org/github.com/rails49/r49.git",
+        "https://github.com/alice/r49.git",
+        "/srv/rails49/r49.git",
+    ],
+)
+def test_another_address_is_not_the_repositorys_remote(url: str) -> None:
+    assert remote_of(f"origin\t{url} (fetch)\n", "rails49/r49") is None
+
+
+@pytest.fixture
+def gh_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Puts a ``gh`` on the path that writes each call's arguments to the file
+    returned, one call per line, and answers for ``alice``, whose fork is
+    ``alice/trains``."""
+    calls = tmp_path / "gh-calls"
+    calls.touch()
+    write(
+        tmp_path,
+        {
+            "bin/gh": f"""#!/bin/sh
+echo "$*" >> '{calls}'
+case "$*" in
+  *permissions.push) echo false ;;
+  *forks*) echo alice/trains ;;
+  "pr create"*) echo https://github.com/rails49/r49/pull/1 ;;
+esac
+""".encode()
+        },
+    )
+    (tmp_path / "bin/gh").chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"), prepend=":")
+    return calls
+
+
+def test_merge_on_green_is_turned_on_from_r49s_branch_and_not_from_a_fork(
+    clone: Path, gh_calls: Path
+) -> None:
+    gh = GhGitHub(clone)
+
+    assert gh.open_pull_request("b", "T", "B") == "https://github.com/rails49/r49/pull/1"
+    assert gh_calls.read_text().splitlines() == [
+        "pr create --head b --base main --title T --body B",
+        "pr merge https://github.com/rails49/r49/pull/1 --auto --rebase",
+    ]
+
+    gh_calls.write_text("")
+    url = gh.open_pull_request_from_fork("alice", "b", "T", "B")
+    assert url == "https://github.com/rails49/r49/pull/1"
+    assert gh_calls.read_text().splitlines() == [
+        "pr create --repo rails49/r49 --base main --head alice:b --title T --body B"
+    ]
+
+
+def test_the_forks_remote_is_added_unless_one_points_to_the_fork(
+    clone: Path, gh_calls: Path
+) -> None:
+    gh = GhGitHub(clone)
+    assert not gh.can_push()
+
+    assert gh.fork() == "fork"
+    added = "repo fork --remote --remote-name fork"
+    assert gh_calls.read_text().splitlines()[-1] == added
+
+    gh_calls.write_text("")
+    git(clone, "remote", "add", "upstream", "git@github.com:alice/trains.git")
+    assert gh.fork() == "upstream"
+    assert added not in gh_calls.read_text()
 
 
 def check(**fields: Any) -> dict[str, Any]:
