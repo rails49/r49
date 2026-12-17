@@ -219,6 +219,10 @@ part it goes around twice the same way, such as the middle of a five-pointed
 star drawn in one line, is in. A part it goes around once each way is out. A
 point is in an exclusion zone when it is in any of the layout's zones.
 
+Two implementations that work in double precision give the same answer except
+where rounding decides it, and there they can differ: a point within about
+10⁻⁹ px of an edge that is neither horizontal nor vertical.
+
 `@rails49/r49` answers this as `inExclusionZone`; `rails49-r49` names it
 `in_exclusion_zone`.
 
