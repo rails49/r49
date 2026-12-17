@@ -78,24 +78,24 @@ function text(value: unknown): string {
 
 /** `manifest.json` as written: no empty `points`, and no `calibration` with nothing in it. */
 function manifestText(manifest: ManifestData): string {
-  const { points, ...heights } = manifest.layout.calibration;
-  const empty = points.length === 0 && Object.values(heights).every(height => height === undefined);
-  const calibration = points.length === 0 ? heights : manifest.layout.calibration;
-  return text({ ...manifest, layout: { ...manifest.layout, calibration: empty ? undefined : calibration } });
+  const written = JSON.parse(text(manifest));
+  const { layout } = written;
+  if (text(layout?.calibration?.points) === '[]') delete layout.calibration.points;
+  if (text(layout?.calibration) === '{}') delete layout.calibration;
+  return text(written);
 }
 
 /** An image's label file as written: no empty `labels`, and no `labeled_complete` that is false. */
 function labelText({ filename: _, ...label }: Image): string {
-  return text({
-    ...label,
-    labeled_complete: label.labeled_complete === false ? undefined : label.labeled_complete,
-    labels: label.labels.length === 0 ? undefined : label.labels,
-  });
+  const written = JSON.parse(text(label));
+  if (text(written.labels) === '[]') delete written.labels;
+  if (written.labeled_complete === false) delete written.labeled_complete;
+  return text(written);
 }
 
-/** Whether an image's labels are what an image with no label file reads as. */
-function noLabels(image: Image): boolean {
-  return !image.labeled_complete && image.labels.length === 0 && (image.checked?.length ?? 0) === 0;
+/** Whether a label file's text says no more than having no label file. */
+function noLabels(content: string): boolean {
+  return content === '{}' || content === text({ checked: [] });
 }
 
 /**
@@ -383,7 +383,7 @@ export class R49Archive {
     const labels = this.getImages().flatMap(image => {
       const name = labelFileOf(image.filename);
       const content = labelText(image);
-      const changed = this.written.has(name) ? this.written.get(name) !== content : !noLabels(image);
+      const changed = this.written.has(name) ? this.written.get(name) !== content : !noLabels(content);
       return changed ? [{ name, content }] : [];
     });
     const sensors = this.sensors.length > 0 ? this.sensorsText() : null;
