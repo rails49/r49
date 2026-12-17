@@ -387,7 +387,7 @@ def _plan_images(
     mine = env.cwd / "archives" / handle
     folders = sorted(mine.glob("*.r49")) if mine.is_dir() else []
     folder = next((f for f in folders if _manifest_of(f).id == manifest.id), None)
-    corpus = None if folder is None else r49.load(folder)
+    layout = manifest if folder is None else _manifest_of(folder)
     reason = None
     if folder is None:
         folder = _new_folder(mine, manifest.layout.name or "", env.today())
@@ -410,7 +410,8 @@ def _plan_images(
     labeled = [p for p in added if complete(p) and not (p == reference and shared)]
     if not labeled:
         return None
-    lines = _held_out_lines(corpus, [_image(p, labels[p]) for p in labeled], manifest, held_out)
+    new = [_image(p, labels[p]) for p in labeled]
+    lines = _held_out_lines(new, folder, layout, files[reference], held_out, env.cwd)
     return _Images(folder, reason, manifest_bytes, added, left_alone, labeled, lines)
 
 
@@ -640,49 +641,71 @@ def _held_elsewhere(sha256: str, folder: Path, cwd: Path) -> bool:
 
 
 def _held_out_lines(
-    corpus: r49.R49Archive | None,
     new: list[r49.Image],
+    folder: Path,
     manifest: r49.Manifest,
+    reference_sha256: str,
     held_out: list[str],
+    cwd: Path,
 ) -> list[str]:
-    """The held-out lines for the new images. The archive's placements in the
-    corpus, and which of them are held out, come from the corpus's images
+    """The held-out lines for the new images of the archive at ``folder``. The
+    corpus's placements, and which of them are held out, come from its images
     alone. The new images form placements among themselves. One whose images
     share a placement with corpus images goes to the side of those images'
     placements: held out when one of them is. The others, in order of their
-    first image's filename, carry on the corpus's count, and every fifth is
-    held out."""
-    existing = [] if corpus is None else [i for i in corpus.images if i.labeled_complete]
-    layout = manifest if corpus is None else corpus.manifest
-    dpt = r49.calibration_fit(layout).dpt or 0.0
+    first image's filename, carry on the count of the corpus's placements under
+    the same reference image, and every fifth is held out."""
+    corpus: list[tuple[str, r49.Manifest, list[r49.Image], float]] = []
+    ids: dict[str, str] = {}
+    counted: set[str] = set()
+    for path in sorted((cwd / "archives").glob("*/*.r49")):
+        archive = r49.load(path)
+        name = str(path)
+        ids[name] = archive.manifest.id
+        layout = archive.manifest
+        if _sha256(path / layout.reference) == reference_sha256:
+            counted.add(name)
+            # One pixel frame: placements() compares images under the same
+            # manifest object without their calibration.
+            layout = manifest
+        complete = [i for i in archive.images if i.labeled_complete]
+        corpus.append((name, layout, complete, _dpt(archive.manifest)))
 
-    def placements(images: list[r49.Image]) -> dict[str, int]:
-        ids = r49.placements([("", layout, images, dpt)])
-        return {name: id for (_, name), id in ids.items()}
+    old = r49.placements(corpus)
+    held = {p for (name, file), p in old.items() if f"{ids[name]}/{file}" in held_out}
+    count = len({p for (name, _), p in old.items() if name in counted})
 
-    def shared(a: r49.Image, b: r49.Image) -> bool:
-        return len(set(placements([a, b]).values())) == 1
+    def twins(image: r49.Image) -> set[int]:
+        """The corpus placements with an image that shares one with ``image``."""
+        mine = (str(folder), manifest, [image], _dpt(manifest))
+        found: set[int] = set()
+        for name, layout, images, dpt in corpus:
+            for other in images:
+                # In order of path, as the trainers compare: the tolerance is
+                # the first archive's.
+                pair = sorted([(name, layout, [other], dpt), mine], key=lambda a: a[0])
+                if len(set(r49.placements(pair).values())) == 1:
+                    found.add(old[name, other.filename])
+        return found
 
-    def line(image: r49.Image) -> str:
-        return f"{layout.id}/{image.filename}"
-
-    old = placements(existing)
-    held = {old[i.filename] for i in existing if line(i) in held_out}
-    ids = placements(new)
+    placement = r49.placements([(str(folder), manifest, new, _dpt(manifest))])
+    of = {image.filename: placement[str(folder), image.filename] for image in new}
     joined: dict[int, set[int]] = {}
     first: dict[int, str] = {}
     for image in new:
-        placement = ids[image.filename]
-        joined.setdefault(placement, set()).update(
-            old[c.filename] for c in existing if shared(c, image)
-        )
-        first[placement] = min(first.get(placement, image.filename), image.filename)
+        p = of[image.filename]
+        joined.setdefault(p, set()).update(twins(image))
+        first[p] = min(first.get(p, image.filename), image.filename)
     held_new = {p for p, corpus_placements in joined.items() if corpus_placements & held}
     unjoined = sorted((p for p in joined if not joined[p]), key=first.__getitem__)
-    for n, placement in enumerate(unjoined, start=len(set(old.values())) + 1):
+    for n, p in enumerate(unjoined, start=count + 1):
         if n % 5 == 0:
-            held_new.add(placement)
-    return [line(i) for i in new if ids[i.filename] in held_new]
+            held_new.add(p)
+    return [f"{manifest.id}/{i.filename}" for i in new if of[i.filename] in held_new]
+
+
+def _dpt(manifest: r49.Manifest) -> float:
+    return r49.calibration_fit(manifest).dpt or 0.0
 
 
 def _validate(folders: list[str], handle: str, env: Environment) -> int:

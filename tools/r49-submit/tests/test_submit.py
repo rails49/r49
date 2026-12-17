@@ -1148,6 +1148,137 @@ def test_a_new_image_between_two_corpus_placements_changes_neither_count_nor_sid
     )
 
 
+def other_archive(
+    clone: Path, folder: str, id: str, reference: bytes, cars: dict[str, float], **layout: Any
+) -> None:
+    """A corpus archive at ``archives/<folder>`` with one image ``images/<name>.jpg``
+    for each of ``cars``, with a car at its x."""
+    files = {"manifest.json": manifest(id=id, **layout), "ref.jpg": reference}
+    for name, x in cars.items():
+        files[f"images/{name}.jpg"] = f"{id}/{name}".encode()
+        files[f"images/{name}.jpg.json"] = labels(True, x)
+    write(clone / "archives" / folder, files)
+
+
+def new_box_archive(box: Box, cars: dict[str, float], **files: bytes) -> None:
+    """A box archive the corpus does not hold, with ``ref.jpg``, the images of
+    ``cars`` and ``files``."""
+    images = {f"images/{n}.jpg": f"new/{n}".encode() for n in cars}
+    label_files = {f"images/{n}.jpg.json": labels(True, x) for n, x in cars.items()}
+    on_box = manifest(calibration=CALIBRATION)
+    box_archive(box, **{"manifest.json": on_box}, **images, **label_files, **files)
+
+
+def test_a_new_archive_carries_on_the_count_of_those_with_its_reference_image(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    # Two archives with the box's reference image hold three placements, as
+    # x = 300 is in both. The one with another reference image does not count.
+    other_archive(clone, "alice/one.r49", "one", jpeg(0), {"a": 100, "b": 300})
+    other_archive(clone, "bob/two.r49", "two", jpeg(0), {"a": 300, "b": 500})
+    other_archive(clone, "bob/elsewhere.r49", "elsewhere", jpeg(9), {"a": 100, "b": 300})
+    new_box_archive(box, {"n1": 700, "n2": 900, "n3": 1100})
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert (clone / "archives/held-out.txt").read_text() == f"{ID}/images/n2.jpg\n"
+
+
+def seen_from_elsewhere(scale: float, shift: float) -> dict[str, Any]:
+    """``CALIBRATION`` from another camera position: a point at x is at
+    ``scale * x + shift``, and y = 100, where the cars stand, stays."""
+    return {
+        "points": [
+            {
+                "px": {"x": scale * x + shift, "y": scale * (y - 100) + 100},
+                "world": {"x": x, "y": y, "z": 0},
+            }
+            for x, y in [(0, 0), (1900, 0), (1900, 1000), (0, 1000)]
+        ]
+    }
+
+
+def test_a_new_image_with_a_held_out_twin_under_another_reference_image_is_held_out(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    seen = seen_from_elsewhere(1, 200)
+    other_archive(
+        clone, "bob/elsewhere.r49", "elsewhere", jpeg(9), {"a": 700, "b": 300}, calibration=seen
+    )
+    (clone / "archives/held-out.txt").write_text("elsewhere/images/a.jpg\n")
+    new_box_archive(box, {"n1": 500, "n2": 1100})
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert (clone / "archives/held-out.txt").read_text() == (
+        f"elsewhere/images/a.jpg\n{ID}/images/n1.jpg\n"
+    )
+
+
+def test_a_new_image_with_a_twin_not_on_the_list_is_not_held_out(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    # n1 would be the fifth placement, but for its twin in elsewhere.
+    other_archive(clone, "alice/one.r49", "one", jpeg(0), {"a": 100, "b": 300, "c": 500, "d": 700})
+    seen = seen_from_elsewhere(1, 200)
+    other_archive(clone, "bob/elsewhere.r49", "elsewhere", jpeg(9), {"a": 1100}, calibration=seen)
+    new_box_archive(box, {"n1": 900})
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert (clone / "archives/held-out.txt").read_text() == ""
+
+
+def test_twins_are_found_with_the_tolerance_of_the_first_archive_by_path(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    # The twins are 70 px apart on the box and 35 px in elsewhere. The tolerance
+    # is the new archive's, 49 px, in elsewhere's pixels.
+    seen = seen_from_elsewhere(0.5, 0)
+    other_archive(clone, "bob/elsewhere.r49", "elsewhere", jpeg(9), {"a": 250}, calibration=seen)
+    (clone / "archives/held-out.txt").write_text("elsewhere/images/a.jpg\n")
+    new_box_archive(box, {"n1": 570})
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert (clone / "archives/held-out.txt").read_text() == (
+        f"elsewhere/images/a.jpg\n{ID}/images/n1.jpg\n"
+    )
+
+
+def test_twins_under_one_reference_image_are_found_without_shared_calibration_points(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    other_archive(clone, "alice/one.r49", "one", jpeg(0), {"a": 500})
+    (clone / "archives/held-out.txt").write_text("one/images/a.jpg\n")
+    new_box_archive(box, {"n1": 500})
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert (clone / "archives/held-out.txt").read_text() == (
+        f"one/images/a.jpg\n{ID}/images/n1.jpg\n"
+    )
+
+
+def test_a_reference_image_the_corpus_holds_gets_no_second_line(
+    clone: Path, box: Box, github: GitHub
+) -> None:
+    other_archive(clone, "alice/one.r49", "one", jpeg(0), {"a": 100})
+    (clone / "archives/alice/one.r49/ref.jpg.json").write_bytes(labels(True, 500))
+    (clone / "archives/held-out.txt").write_text("one/ref.jpg\n")
+    new_box_archive(box, {"n1": 700}, **{"ref.jpg.json": labels(True, 500)})
+
+    result = submit(clone, box, github)
+
+    assert result.code == 0, result.err
+    assert (clone / "archives/held-out.txt").read_text() == "one/ref.jpg\n"
+
+
 def test_a_deleted_image_goes_with_its_label_file_when_the_box_lists_only_the_image(
     clone: Path, box: Box, github: GitHub, remote: Path
 ) -> None:
