@@ -365,9 +365,13 @@ export class R49Archive {
    * point or is labeled complete. A label file holds `labels` only when there
    * are labels and `labeled_complete` only when true, and stays, as `{}`, when
    * nothing is left in it. `sensors.json` is removed when there are no
-   * sensors, and holds `blocks` only when there are blocks. The manifest holds
-   * `calibration.points` only when there are points, and `calibration` only
-   * when it has points or a height.
+   * sensors and no blocks, and holds `blocks` only when there are blocks. The
+   * manifest holds `calibration.points` only when there are points, and
+   * `calibration` only when it has points or a height.
+   *
+   * Each JSON file to be written is first checked with the rules {@link load}
+   * applies. If one breaks a rule, nothing is written or removed, and every
+   * change stays in memory for a call after the edit is corrected.
    *
    * It takes the archive as it stands when called; an edit made during the
    * call stays unwritten for the next call. An image written is no longer held
@@ -375,7 +379,9 @@ export class R49Archive {
    * rejects the call, and the next call writes what is still unwritten. Make
    * one call at a time.
    *
-   * @throws If no manifest has been read or set, or what `files` throws.
+   * @throws An {@link R49Error} naming the rule a file to be written breaks,
+   *         as {@link load} would; an Error if no manifest has been read or
+   *         set; or what `files` throws.
    */
   async save(): Promise<void> {
     const manifest = manifestText(this.getManifest());
@@ -386,8 +392,18 @@ export class R49Archive {
       const changed = this.written.has(name) ? this.written.get(name) !== content : !noLabels(content);
       return changed ? [{ name, content }] : [];
     });
-    const sensors = this.sensors.length > 0 ? this.sensorsText() : null;
+    const sensors = this.sensors.length > 0 || this.blocks.length > 0 ? this.sensorsText() : null;
     const removed = [...this.removed];
+
+    const manifestChanged = this.written.get(MANIFEST_FILE) !== manifest;
+    const sensorsChanged = sensors !== null && this.written.get(SENSORS_FILE) !== sensors;
+    if (manifestChanged) {
+      const data = JSON.parse(manifest);
+      assertManifestVersion(data);
+      parseManifest(data);
+    }
+    if (sensorsChanged) parseSensorsFile(JSON.parse(sensors));
+    for (const { name, content } of labels) parseLabelFile(JSON.parse(content), name);
 
     for (const [name, bytes] of added) {
       await this.files.write(name, bytes);
@@ -398,10 +414,10 @@ export class R49Archive {
     for (const { name, content } of labels) await this.writeJson(name, content);
     if (sensors === null) {
       if (this.stored.has(SENSORS_FILE)) await this.removeFile(SENSORS_FILE);
-    } else if (this.written.get(SENSORS_FILE) !== sensors) {
+    } else if (sensorsChanged) {
       await this.writeJson(SENSORS_FILE, sensors);
     }
-    if (this.written.get(MANIFEST_FILE) !== manifest) await this.writeJson(MANIFEST_FILE, manifest);
+    if (manifestChanged) await this.writeJson(MANIFEST_FILE, manifest);
     for (const name of removed) {
       for (const file of [name, labelFileOf(name)]) {
         if (this.stored.has(file) && file !== MANIFEST_FILE) await this.removeFile(file);

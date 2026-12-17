@@ -86,11 +86,13 @@ changes what `save()` writes. `setManifest()` and `setSensors()` re-validate,
 so use them when replacing either wholesale. `setSensors(sensors, blocks)`
 replaces the sensors and the blocks together, and `setSensors(sensors)` keeps
 the blocks; either refuses a block whose sensors `<name>.A` and `<name>.B` are
-not both among the sensors. `save()` checks nothing: a live object mutated
-into a shape the format refuses is written as it is, and the archive then
-does not load. Removing a block's sensor from `getSensors()` without its block
-is one such edit; remove a block's sensor with `setSensors(sensors, blocks)`,
-which refuses it while the block stays. An image is the reference image the
+not both among the sensors. An edit to a live object is checked by `save()`:
+each JSON file it is about to write must pass the rules `load` applies.
+Otherwise it throws the `R49Error` that `load` would, such as `manifest/block`
+for a block whose sensor was removed from `getSensors()`. It has then written
+and removed nothing, and the changes stay in memory: correct the edit and call
+`save()` again. `save()` does not check that the images exist;
+`imageMismatches()` reports that. An image is the reference image the
 manifest names, or a file under `images/`; `addImage` throws an `Error` for
 any other name.
 
