@@ -15,6 +15,16 @@ pnpm --filter "@rails49/r49-validate..." build
 uv run --project tools/r49-submit r49-submit http://box/live
 ```
 
+With write access to `rails49/r49`, which it reads from `permissions.push` of
+`gh api repos/rails49/r49`, the command pushes its branch there. Without it,
+the command submits through your fork, and the clone's `origin` must still be
+`rails49/r49`, over https or ssh. It refuses any other `origin`, such as your
+fork, before it fetches. To fix such a clone:
+
+```bash
+git remote set-url origin https://github.com/rails49/r49.git
+```
+
 It refuses a clone that is not on `main`, has changes, or whose `main` holds
 commits `origin/main` does not. It fetches `origin` and brings `main` to
 `origin/main`.
@@ -30,7 +40,8 @@ It reads the box's archive through the occupancy service's list route,
    `main` does not hold with the same bytes.
 2. When a pull request of the command for the box's archive, from a branch
    `r49-submit/<id>-...`, is still open, it prints its address and ends. The
-   next run after the merge cleans the box.
+   next run after the merge cleans the box. Without write access it adds how
+   to send a change, below.
 3. It takes the labeled-complete images, with their label files, and the
    reference image. It never takes the sensors file.
 4. It finds the archive with the same id under `archives/<handle>/`. With
@@ -81,6 +92,17 @@ It reads the box's archive through the occupancy service's list route,
     with no commit of its own. It opens the pull request to `main` with `gh`,
     with what it added in its description followed by the pull request
     template, and turns on merge on green with rebase.
+
+    Without write access, it pushes the branch to your fork instead. It
+    makes the fork if there is none, and adds it to the clone as the git remote
+    `fork` with `gh repo fork --remote --remote-name fork`, unless a remote
+    already points to it. The remote stays in the clone. GitHub makes a fork in the background,
+    so a push that fails is tried again for up to a minute. The command opens
+    the pull request to `rails49/r49` from the fork's branch, without merge on
+    green. It prints the pull request's address and that it waits for the
+    maintainer, and ends without steps 11 and 12. Confirm the template's three
+    statements on the pull request's page. The next run after the merge cleans
+    the box. The branch stays in the fork.
 11. It waits for the merge. When every check has passed and the pull request
     waits for a review, it merges it with `gh pr merge <url> --rebase
     --admin`, which merges for a person the rule on `main` lets bypass. When
@@ -93,12 +115,17 @@ It reads the box's archive through the occupancy service's list route,
     the command goes on. A 409 says the copy holds changes not yet sent; the
     command prints it, and the copy stays where it is.
 
+To send a change the maintainer asked for without write access, correct the
+labels or images on the box, close the pull request, and run the command again.
+It opens a new pull request. The command does not update an open one.
+
 It copies files as they are and writes no JSON. It prints what it deleted from
 the box, what it added, what it left alone, each held-out line it added, each
 review fix, exclusion zones that differ, and the pull request.
 
 Exit codes: 0 done, 1 refused with the clone unchanged, 2 the tool failed. A
 refusal is a clone not on `main`, with changes or ahead of `origin/main`, a
+clone whose `origin` is not `rails49/r49` when you have no write access, a
 filename that matches with other bytes, a fix to a file `main` changed since
 the copy's commit, an answer other than `yes`, or a blocking rule, named by its
 id.

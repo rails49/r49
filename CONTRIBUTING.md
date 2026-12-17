@@ -104,13 +104,25 @@ uv run --project tools/r49-submit r49-submit http://box/live
 
 It submits the images you marked labeled complete, with their label files and
 the reference image, and the review fixes you made on the box, in one pull
-request with merge on green turned on. After the merge it deletes from the box
-what was merged. An image you are still labeling stays on the box. Once every
-check has passed, a pull request that waits for a review is merged by the
-command when you are the maintainer. A pull request from anyone else merges
-only after the maintainer approves it. When the pull request waits for the
-maintainer, the command says so and ends; run it again after the merge and it
-cleans the box.
+request. An image you are still labeling stays on the box.
+
+Without write access to `rails49/r49`, you submit through your fork. The
+command makes the fork if you have none, adds it to the clone as the git remote
+`fork`, pushes there and opens the pull request from it. Clone `rails49/r49`,
+not the fork: the command needs the clone's `origin` to be `rails49/r49`. In a
+clone of the fork, run
+`git remote set-url origin https://github.com/rails49/r49.git` first. The pull
+request merges only after the maintainer approves it. The command says that it
+waits for the maintainer and ends; run it again after the merge and it deletes
+from the box what was merged.
+
+With write access, the command turns on merge on green and waits for the
+checks. Once every check has passed, a pull request that waits for a review is
+merged by the command when you are the maintainer. After the merge it deletes
+from the box what was merged. When the pull request waits for the maintainer,
+the command says so and ends; run it again after the merge and it cleans the
+box.
+
 [`tools/r49-submit`](tools/r49-submit/README.md) describes each step.
 
 A box whose occupancy service keeps a copy of the corpus lets you fix labels,
@@ -190,6 +202,10 @@ You will get **changes requested with a specific comment naming a specific
 image**, not a closed PR. Almost everything is fixable — a low-resolution
 archive can be recaptured, a sloppy box fixed in the editor — and closing would
 signal a finality the situation rarely has.
+
+To send the change from a fork, correct the labels or images on your box, close
+the pull request yourself, and run `r49-submit` again. It opens a new pull
+request; it does not update an open one.
 
 Two things do get a PR closed: a **licence or consent problem** (photographs you
 did not take, or identifiable people in frame), which is not fixable by

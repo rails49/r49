@@ -29,22 +29,39 @@ r49-submit <address>
 
 Run in a clone of r49 on main, signed in with gh. <address> is the box's, as
 http://<box>/live. Submits the box's labeled-complete images and the review
-fixes made on the box in one pull request, and after the merge deletes from
-the box what was merged. tools/r49-submit/README.md has the steps.
+fixes made on the box in one pull request, from your fork when you have no
+write access to r49, and after the merge deletes from the box what was merged.
+tools/r49-submit/README.md has the steps.
 
 Exit codes: 0 done, 1 refused with the clone unchanged, 2 the tool failed.
 """
 
 HELD_OUT = "archives/held-out.txt"
 TEMPLATE = ".github/PULL_REQUEST_TEMPLATE.md"
+R49 = "rails49/r49"
 
 
 class GitHub(Protocol):
     """The pull request's side of GitHub."""
 
+    def can_push(self) -> bool:
+        """Whether the person has write access to r49."""
+        ...
+
+    def fork(self) -> str:
+        """Makes the person's fork of r49 if there is none, and adds a git
+        remote to the clone unless one points to the fork. Returns the
+        remote's name."""
+        ...
+
     def open_pull_request(self, branch: str, title: str, body: str) -> str:
         """Opens a pull request from ``branch`` to ``main`` with merge on green
         turned on, and returns its URL."""
+        ...
+
+    def open_pull_request_from_fork(self, owner: str, branch: str, title: str, body: str) -> str:
+        """Opens a pull request from ``branch`` of ``owner``'s fork to r49's
+        ``main``, and returns its URL."""
         ...
 
     def open_pull_requests(self, prefix: str) -> list[str]:
@@ -76,6 +93,8 @@ class Environment:
     github: GitHub
     ask: Callable[[str], str]
     """Asks the person a question and returns the answer."""
+    sleep: Callable[[float], object]
+    """Waits for a number of seconds."""
     out: Callable[[str], object]
     err: Callable[[str], object]
 
@@ -299,6 +318,9 @@ def run(argv: list[str], env: Environment) -> int:
 
 def _submit(address: str, env: Environment) -> int:
     box = _Box(address)
+    can_push = env.github.can_push()
+    if not can_push:
+        _require_r49_origin(env)
     _to_main(env)
     _clean(box, env)
     manifest_bytes = box.read("manifest.json")
@@ -307,6 +329,11 @@ def _submit(address: str, env: Environment) -> int:
     waiting = env.github.open_pull_requests(f"r49-submit/{id}-")
     if waiting:
         env.out(f"{waiting[0]} is still open. The next run after its merge cleans the box.\n")
+        if not can_push:
+            env.out(
+                "To send changed labels or images, close the pull request and run r49-submit "
+                "again: it opens a new one.\n"
+            )
         return 0
 
     handle = env.handle()
@@ -335,9 +362,16 @@ def _submit(address: str, env: Environment) -> int:
     what += [_count(len(fixes.changed) + len(fixes.deleted), "review fix")] if fixes else []
     heading = images.folder.relative_to(env.cwd).as_posix() if images else "archives"
     title = f"{heading}: {' and '.join(what)} from a box"
-    branch = _push(title, id, env)
+    branch = _push(title, id, can_push, env)
     template = env.cwd / TEMPLATE
     body = f"```\n{report}```\n" + (f"\n{template.read_text()}" if template.exists() else "")
+    if not can_push:
+        url = env.github.open_pull_request_from_fork(handle, branch, title, body)
+        env.out(
+            f"Opened {url}\n{url} waits for the maintainer. Confirm the template's three "
+            "statements on its page. The next run after the merge cleans the box.\n"
+        )
+        return 0
     url = env.github.open_pull_request(branch, title, body)
     env.out(f"Opened {url}\n")
 
@@ -484,9 +518,10 @@ def _write_and_validate(
     return code
 
 
-def _push(title: str, id: str, env: Environment) -> str:
+def _push(title: str, id: str, can_push: bool, env: Environment) -> str:
     """Commits ``archives/`` on a branch from main and pushes it as
-    ``r49-submit/<id>-<commit>``, which it returns. The clone is back on main,
+    ``r49-submit/<id>-<commit>``, which it returns, to r49 or, for a person
+    who cannot push there, to their fork. The clone is back on main,
     at r49's main, whether the push succeeds or not."""
     local = f"r49-submit/{id}"
     _git(env, "checkout", "-q", "-B", local)
@@ -494,11 +529,26 @@ def _push(title: str, id: str, env: Environment) -> str:
         _git(env, "add", "-A", "archives")
         _git(env, "commit", "-q", "-m", title)
         branch = f"{local}-{_git(env, 'rev-parse', '--short=12', 'HEAD').strip()}"
-        _git(env, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+        refspec = f"HEAD:refs/heads/{branch}"
+        if can_push:
+            _git(env, "push", "-q", "origin", refspec)
+        else:
+            _push_to_fork(env.github.fork(), refspec, env)
     finally:
         _git(env, "checkout", "-q", "-f", "main")
         _git(env, "branch", "-q", "-D", local)
     return branch
+
+
+def _push_to_fork(remote: str, refspec: str, env: Environment) -> None:
+    """Pushes to the fork, and tries a push that fails again for up to a minute."""
+    for _ in range(12):
+        try:
+            _git(env, "push", "-q", remote, refspec)
+            return
+        except RuntimeError:
+            env.sleep(5)
+    _git(env, "push", "-q", remote, refspec)
 
 
 def _git(env: Environment, *args: str, check: bool = True) -> str:
@@ -507,6 +557,39 @@ def _git(env: Environment, *args: str, check: bool = True) -> str:
     if check and done.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)}: {done.stderr.strip()}")
     return done.stdout
+
+
+def _points_to(url: str, repository: str) -> bool:
+    """Whether a git address is GitHub's ``repository``, ``<owner>/<name>``,
+    over https or ssh."""
+    address = re.compile(
+        r"(https://([^@/]+@)?github\.com/|git@github\.com:|ssh://git@(ssh\.)?github\.com(:\d+)?/)"
+        + re.escape(repository)
+        + r"(\.git)?/?",
+        re.IGNORECASE,
+    )
+    return address.fullmatch(url) is not None
+
+
+def remote_of(remotes: str, repository: str) -> str | None:
+    """The first remote in the output of ``git remote -v`` that fetches from
+    GitHub's ``repository``, ``<owner>/<name>``, or None."""
+    for line in remotes.splitlines():
+        name, address = line.split("\t")
+        url, _, direction = address.partition(" (")
+        if direction.startswith("fetch)") and _points_to(url, repository):
+            return name
+    return None
+
+
+def _require_r49_origin(env: Environment) -> None:
+    """Stops unless the clone's ``origin`` is r49."""
+    url = _git(env, "config", "--get", "remote.origin.url", check=False).strip()
+    if not _points_to(url, R49):
+        raise _Refused(
+            f"refused: the clone's origin is not {R49}. Set it, then run r49-submit again:\n"
+            f"  git remote set-url origin https://github.com/{R49}.git"
+        )
 
 
 def _to_main(env: Environment) -> None:
@@ -773,7 +856,7 @@ def pull_request_state(view: dict[str, Any]) -> PullRequestState:
     return "maintainer" if view["reviewDecision"] == "REVIEW_REQUIRED" else "pending"
 
 
-class _GhGitHub:
+class GhGitHub:
     """GitHub through ``gh``, in the clone."""
 
     def __init__(self, cwd: Path) -> None:
@@ -785,6 +868,28 @@ class _GhGitHub:
             raise RuntimeError(f"gh {args[0]} {args[1]}: {done.stderr.strip()}")
         return done.stdout
 
+    def can_push(self) -> bool:
+        return self._gh("api", f"repos/{R49}", "--jq", ".permissions.push").strip() == "true"
+
+    def fork(self) -> str:
+        # Makes the fork, or returns the one there is.
+        fork = self._gh("api", "-X", "POST", f"repos/{R49}/forks", "--jq", ".full_name").strip()
+        remotes = subprocess.run(
+            ["git", "remote", "-v"], cwd=self._cwd, check=True, capture_output=True, text=True
+        )
+        remote = remote_of(remotes.stdout, fork)
+        if remote is None:
+            self._gh("repo", "fork", "--remote", "--remote-name", "fork")
+            return "fork"
+        return remote
+
+    def open_pull_request_from_fork(self, owner: str, branch: str, title: str, body: str) -> str:
+        head = f"{owner}:{branch}"
+        to = ["--repo", R49, "--base", "main"]
+        return self._gh(
+            "pr", "create", *to, "--head", head, "--title", title, "--body", body
+        ).strip()
+
     def open_pull_request(self, branch: str, title: str, body: str) -> str:
         url = self._gh(
             "pr", "create", "--head", branch, "--base", "main", "--title", title, "--body", body
@@ -794,7 +899,7 @@ class _GhGitHub:
 
     def open_pull_requests(self, prefix: str) -> list[str]:
         mine = ["--state", "open", "--author", "@me", "--limit", "100"]
-        listed = self._gh("pr", "list", *mine, "--json", "url,headRefName")
+        listed = self._gh("pr", "list", "--repo", R49, *mine, "--json", "url,headRefName")
         pulls = cast(list[dict[str, str]], json.loads(listed))
         return [p["url"] for p in pulls if p["headRefName"].startswith(prefix)]
 
@@ -824,8 +929,9 @@ def main() -> None:
         handle=_handle,
         today=date.today,
         validator=["node", str(cwd / "tools/r49-validate/dist/cli.js")],
-        github=_GhGitHub(cwd),
+        github=GhGitHub(cwd),
         ask=input,
+        sleep=time.sleep,
         out=sys.stdout.write,
         err=sys.stderr.write,
     )
