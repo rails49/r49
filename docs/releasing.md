@@ -18,8 +18,10 @@ follow semver and are separate from the format version.
 The last job, `bump`, runs [`scripts/bump.sh`](../scripts/bump.sh) on a clone
 of the one repository, `rails49/rails49`, which
 [`docs/PINS.md`](https://github.com/rails49/rails49/blob/main/docs/PINS.md)
-lists. It moves both packages to `X.Y.Z`
-with that repository's `scripts/r49_pin.py move`, pushes the branch
+lists. It waits until npm and PyPI both list `X.Y.Z`, for up to 15 minutes.
+npm can take several minutes after the `npm` job ends.
+Then it moves both packages to `X.Y.Z` with that repository's
+`scripts/r49_pin.py move`, pushes the branch
 `r49/bump`, and opens the pull request from it, or updates the one already
 open. The pull request merges itself when its `gate` check is green. A version
 the one repository already pins opens none. The next installation release
@@ -29,8 +31,8 @@ The job acts as the `rails49-bump` App. The repository variable
 `BUMP_APP_CLIENT_ID` holds the App's client ID and the secret `BUMP_APP_KEY`
 its private key. The App needs write access to the contents and pull requests
 of `rails49/rails49`.
-If the job fails, for example because a registry does not yet serve the new
-version, re-run it.
+If the job fails, for example because a registry does not list the new version
+within the 15 minutes, re-run it.
 
 The [release workflow](../.github/workflows/release.yml) publishes nothing for a
 tag that is not `vX.Y.Z`, not on `main`, or not the packages' version. It
