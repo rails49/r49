@@ -46,8 +46,8 @@ export type Change =
       /** Kept or renamed images labeled complete before and not now. */
       readonly uncompleted: number;
       /**
-       * Whether the calibration, tracks or scale changed, whatever
-       * their key order. No tracks and an empty list of tracks are the same.
+       * Whether the calibration, tracks, scale or exclusion zones changed,
+       * whatever their key order. An absent list and an empty one are the same.
        */
       readonly layout: boolean;
     };
