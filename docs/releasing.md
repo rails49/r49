@@ -25,9 +25,10 @@ open. The pull request merges itself when its `gate` check is green. A version
 the one repository already pins opens none. The next installation release
 carries the new pin to the box.
 
-The job acts as the release App. The repository variable `LOOK_APP_CLIENT_ID`
-holds the App's client ID and the secret `LOOK_APP_KEY` its private key. The
-App needs write access to the contents and pull requests of `rails49/rails49`.
+The job acts as the `rails49-bump` App. The repository variable
+`BUMP_APP_CLIENT_ID` holds the App's client ID and the secret `BUMP_APP_KEY`
+its private key. The App needs write access to the contents and pull requests
+of `rails49/rails49`.
 If the job fails, for example because a registry does not yet serve the new
 version, re-run it.
 
