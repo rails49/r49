@@ -297,6 +297,50 @@ describe('save', () => {
     expect(files.calls).toEqual(['write manifest.json']);
   });
 
+  /** The calibration in the manifest written after an edit to the layout name. */
+  const calibrationWritten = async (calibration: unknown, edit: (archive: R49Archive) => void = () => {}) => {
+    const held = parsed(manifest());
+    held.layout.calibration = calibration;
+    const files = recording({ 'manifest.json': json(held) });
+    const archive = await R49Archive.load(files.files);
+    edit(archive);
+    archive.getManifest().layout.name = 'west';
+    await archive.save();
+    expect(files.calls).toEqual(['write manifest.json']);
+    return { layout: parsed(files.map.get('manifest.json')).layout, archive };
+  };
+
+  it('writes no calibration when it holds no points and no height, and still returns the default', async () => {
+    for (const calibration of [undefined, {}, { points: [] }]) {
+      const { layout, archive } = await calibrationWritten(calibration);
+      expect(layout).toEqual({ scale: 'HO', name: 'west' });
+      expect(archive.getManifest().layout.calibration).toEqual({ points: [] });
+    }
+  });
+
+  it('writes no calibration once its only height is set to undefined', async () => {
+    const { layout } = await calibrationWritten({ camera_height_mm: 1000 }, archive => {
+      archive.getManifest().layout.calibration.camera_height_mm = undefined;
+    });
+    expect(layout).toEqual({ scale: 'HO', name: 'west' });
+  });
+
+  it('writes a calibration with a height and no points as the height only', async () => {
+    for (const height of [{ camera_height_mm: 1000 }, { reference_height_mm: 0 }]) {
+      const { layout, archive } = await calibrationWritten(height);
+      expect(layout.calibration).toEqual(height);
+      expect(archive.getManifest().layout.calibration).toEqual({ points: [], ...height });
+    }
+  });
+
+  it('writes a calibration with points whole', async () => {
+    const calibration = {
+      points: [{ px: { x: 1, y: 2 }, world: { x: 3, y: 4, z: 5 } }],
+      camera_height_mm: 1000,
+    };
+    expect((await calibrationWritten(calibration)).layout.calibration).toEqual(calibration);
+  });
+
   it('removes sensors.json when no sensor is left', async () => {
     const { files, archive } = await start();
     archive.setSensors([]);

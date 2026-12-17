@@ -123,6 +123,10 @@ keeps the order, and each `write` must replace its file whole, as `folderFiles`
 does. The next call after a rejected `write` or `remove` writes what is still
 unwritten.
 
+`save()` leaves out of the manifest an empty `calibration.points`, and
+`calibration` when it has neither points nor a height. `getManifest()` returns
+both, whether the file holds them or not.
+
 ## Licence
 
 [MIT](https://github.com/rails49/r49/blob/main/LICENSE-MIT). It moved here from

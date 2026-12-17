@@ -76,6 +76,14 @@ function text(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
+/** `manifest.json` as written: no empty `points`, and no `calibration` with nothing in it. */
+function manifestText(manifest: ManifestData): string {
+  const { points, ...heights } = manifest.layout.calibration;
+  const empty = points.length === 0 && Object.values(heights).every(height => height === undefined);
+  const calibration = points.length === 0 ? heights : manifest.layout.calibration;
+  return text({ ...manifest, layout: { ...manifest.layout, calibration: empty ? undefined : calibration } });
+}
+
 /** An image's label file as written. */
 function labelText({ filename: _, ...label }: Image): string {
   return text(label);
@@ -146,7 +154,7 @@ export class R49Archive {
       throw new R49Error('archive/no-manifest', 'manifest.json not found in archive');
     }
     archive.setManifest(parseJson(bytes, MANIFEST_FILE) as ManifestData);
-    archive.written.set(MANIFEST_FILE, text(archive.manifest));
+    archive.written.set(MANIFEST_FILE, manifestText(archive.getManifest()));
     archive.stored = new Set((await files.list()).filter(name => !isDotPath(name)));
 
     if (archive.stored.has(SENSORS_FILE)) {
@@ -351,7 +359,9 @@ export class R49Archive {
    * file {@link removeImage} removed and its label file, one at a time. An
    * image with no label file gets one only once it has a label, a checked
    * point or is labeled complete. `sensors.json` is removed when there are no
-   * sensors, and holds `blocks` only when there are blocks.
+   * sensors, and holds `blocks` only when there are blocks. The manifest holds
+   * `calibration.points` only when there are points, and `calibration` only
+   * when it has points or a height.
    *
    * It takes the archive as it stands when called; an edit made during the
    * call stays unwritten for the next call. An image written is no longer held
@@ -362,7 +372,7 @@ export class R49Archive {
    * @throws If no manifest has been read or set, or what `files` throws.
    */
   async save(): Promise<void> {
-    const manifest = text(this.getManifest());
+    const manifest = manifestText(this.getManifest());
     const added = [...this.added].filter(([name]) => this.images.has(name));
     const labels = this.getImages().flatMap(image => {
       const name = labelFileOf(image.filename);
