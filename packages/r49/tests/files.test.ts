@@ -379,6 +379,30 @@ describe('save', () => {
     expect(reread.getImages()).toEqual([{ filename: 'ref.jpg', labeled_complete: false, labels: [] }]);
   });
 
+  it('writes a default key deleted from a live object as absent', async () => {
+    for (const edit of [
+      (layout: Record<string, unknown>) => delete layout.calibration,
+      (layout: Record<string, unknown>) => delete (layout.calibration as Record<string, unknown>).points,
+    ]) {
+      const { layout } = await calibrationWritten(undefined, archive => {
+        edit(archive.getManifest().layout as Record<string, unknown>);
+      });
+      expect(layout).toEqual({ scale: 'HO', name: 'west' });
+    }
+    const { file } = await labelFileWritten({ labels: [car] }, image => {
+      delete (image as Record<string, unknown>).labels;
+    });
+    expect(file).toEqual({});
+  });
+
+  it('gives an image with no label file none when its labels are deleted', async () => {
+    const files = recording({ 'manifest.json': manifest(), 'ref.jpg': JPEG });
+    const archive = await R49Archive.load(files.files);
+    delete (archive.getImages()[0] as Record<string, unknown>).labels;
+    await archive.save();
+    expect(files.calls).toEqual([]);
+  });
+
   it('writes nothing when nothing changed, whether the defaults are absent or explicit', async () => {
     const explicit = parsed(manifest());
     explicit.layout.calibration = { points: [] };
