@@ -32,6 +32,8 @@ interface Build {
   calibration?: typeof CALIBRATED | [];
   /** The layout's tracks; left out of the manifest when not given. */
   tracks?: unknown[];
+  /** The layout's exclusion zones; left out of the manifest when not given. */
+  zones?: unknown[];
   labels?: Record<string, unknown>[];
   /** The first image's checked points; left out of the manifest when not given. */
   checked?: { x: number; y: number; reason?: string }[];
@@ -71,6 +73,7 @@ async function folderMap(opts: Build = {}): Promise<Map<string, Uint8Array>> {
       scale: 'HO',
       calibration: { points: opts.calibration ?? CALIBRATED },
       ...(opts.tracks && { tracks: opts.tracks }),
+      ...(opts.zones && { exclusion_zones: opts.zones }),
     },
     camera: { resolution: { width: 1920, height: 1080 } },
     reference: name(0),
@@ -568,6 +571,31 @@ describe('validate', () => {
       expect(change?.kind === 'update' && change.relabeled).toEqual(['img_0.jpg']);
       expect(change?.kind === 'update' && change.layout).toBe(false);
     });
+
+    const zone = (right: number) => ({ points: [{ x: 0, y: 0 }, { x: right, y: 0 }, { x: 0, y: 90 }] });
+    for (const { name, before, after, layout } of [
+      { name: 'an added exclusion zone', before: undefined, after: [zone(50)], layout: true },
+      { name: 'a changed exclusion zone', before: [zone(50)], after: [zone(60)], layout: true },
+      { name: 'a removed exclusion zone', before: [zone(50), zone(60)], after: [zone(50)], layout: true },
+      { name: 'an empty list of exclusion zones in place of none', before: undefined, after: [], layout: false },
+      { name: 'no exclusion zones in place of an empty list', before: [], after: undefined, layout: false },
+    ]) {
+      it(`passes ${name} under the same id, and calls it ${layout ? 'a' : 'no'} layout change`, async () => {
+        const shot = aPhoto();
+        const report = await validate(
+          [await folder('archives/alice/west-yard.r49', { photos: [shot], zones: after })],
+          {
+            author: 'alice',
+            base: [await contents('archives/alice/west-yard.r49', { photos: [shot], zones: before })],
+          }
+        );
+
+        const { change, errors, warnings } = report.archives[0];
+        expect(change?.kind === 'update' && change.layout).toBe(layout);
+        expect(errors).toEqual([]);
+        expect(warnings).toEqual([]);
+      });
+    }
 
     it('warns when a path now holds a different archive', async () => {
       const report = await validate(

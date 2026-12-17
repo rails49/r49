@@ -512,14 +512,15 @@ function labelsChanged(before: Image, after: Image): boolean {
 }
 
 /**
- * Whether two layouts differ in their calibration, tracks or scale, whatever
- * their key order. No tracks and an empty list of tracks are the same.
+ * Whether two layouts differ in their calibration, tracks, scale or exclusion
+ * zones, whatever their key order. An absent list and an empty one are the same.
  */
 function layoutChanged(before: Layout, after: Layout): boolean {
-  const layoutOf = ({ calibration, tracks, scale }: Layout) => ({
+  const layoutOf = ({ calibration, tracks, scale, exclusion_zones }: Layout) => ({
     calibration,
     tracks: tracks ?? [],
     scale,
+    exclusion_zones: exclusion_zones ?? [],
   });
   return canonical(layoutOf(before)) !== canonical(layoutOf(after));
 }
