@@ -84,9 +84,13 @@ function manifestText(manifest: ManifestData): string {
   return text({ ...manifest, layout: { ...manifest.layout, calibration: empty ? undefined : calibration } });
 }
 
-/** An image's label file as written. */
+/** An image's label file as written: no empty `labels`, and no `labeled_complete` that is false. */
 function labelText({ filename: _, ...label }: Image): string {
-  return text(label);
+  return text({
+    ...label,
+    labeled_complete: label.labeled_complete === false ? undefined : label.labeled_complete,
+    labels: label.labels.length === 0 ? undefined : label.labels,
+  });
 }
 
 /** Whether an image's labels are what an image with no label file reads as. */
@@ -358,7 +362,9 @@ export class R49Archive {
    * changed, then `sensors.json`, then `manifest.json`, then a removal of each
    * file {@link removeImage} removed and its label file, one at a time. An
    * image with no label file gets one only once it has a label, a checked
-   * point or is labeled complete. `sensors.json` is removed when there are no
+   * point or is labeled complete. A label file holds `labels` only when there
+   * are labels and `labeled_complete` only when true, and stays, as `{}`, when
+   * nothing is left in it. `sensors.json` is removed when there are no
    * sensors, and holds `blocks` only when there are blocks. The manifest holds
    * `calibration.points` only when there are points, and `calibration` only
    * when it has points or a height.
