@@ -3,7 +3,7 @@ import { expect } from '../../../scripts/test/expect.ts';
 import { mkdtemp, readFile, readdir, rm, symlink, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { R49Archive, R49Error, memoryFiles, type ArchiveFiles } from '../src/index.ts';
+import { R49Archive, R49Error, memoryFiles, type ArchiveFiles, type Image } from '../src/index.ts';
 import { folderFiles } from '../src/folder.ts';
 
 // One seam: an archive read from and written through its files. The files in
@@ -109,7 +109,7 @@ describe('an archive held in memory', () => {
       'ref.jpg.json',
       'sensors.json',
     ]);
-    expect(parsed(map.get('ref.jpg.json'))).toEqual({ labeled_complete: true, labels: [] });
+    expect(parsed(map.get('ref.jpg.json'))).toEqual({ labeled_complete: true });
     const reread = await R49Archive.load(memoryFiles(map));
     expect(reread.getImages().map(i => [i.filename, i.labeled_complete])).toEqual([
       ['images/shots/c.jpg', false],
@@ -341,6 +341,58 @@ describe('save', () => {
     expect((await calibrationWritten(calibration)).layout.calibration).toEqual(calibration);
   });
 
+  /** The label file written for ref.jpg, which held `label`, after an edit to the image. */
+  const labelFileWritten = async (label: unknown, edit: (image: Image) => void) => {
+    const files = recording({ 'manifest.json': manifest(), 'ref.jpg': JPEG, 'ref.jpg.json': json(label) });
+    const archive = await R49Archive.load(files.files);
+    edit(archive.getImages()[0]);
+    await archive.save();
+    expect(files.calls).toEqual(['write ref.jpg.json']);
+    return { file: parsed(files.map.get('ref.jpg.json')), files, archive };
+  };
+
+  it('writes a checked point added to an empty label file as `checked` only, and still returns the defaults', async () => {
+    for (const label of [{}, { labeled_complete: false, labels: [] }]) {
+      const { file, archive } = await labelFileWritten(label, image => {
+        image.checked = [{ x: 1, y: 1 }];
+      });
+      expect(file).toEqual({ checked: [{ x: 1, y: 1 }] });
+      expect(archive.getImages()).toEqual([
+        { filename: 'ref.jpg', labeled_complete: false, labels: [], checked: [{ x: 1, y: 1 }] },
+      ]);
+    }
+  });
+
+  it('writes an image labeled complete with no labels as `labeled_complete` only', async () => {
+    const { file } = await labelFileWritten({}, image => {
+      image.labeled_complete = true;
+    });
+    expect(file).toEqual({ labeled_complete: true });
+  });
+
+  it('writes {} once the labels of a label file are all removed, which reads as no labels', async () => {
+    const { file, files } = await labelFileWritten({ labels: [car] }, image => {
+      image.labels.pop();
+    });
+    expect(file).toEqual({});
+    const reread = await R49Archive.load(files.files);
+    expect(reread.getImages()).toEqual([{ filename: 'ref.jpg', labeled_complete: false, labels: [] }]);
+  });
+
+  it('writes nothing when nothing changed, whether the defaults are absent or explicit', async () => {
+    const explicit = parsed(manifest());
+    explicit.layout.calibration = { points: [] };
+    const archives = [
+      { 'manifest.json': manifest(), 'ref.jpg': JPEG, 'ref.jpg.json': json({}) },
+      { 'manifest.json': json(explicit), 'ref.jpg': JPEG, 'ref.jpg.json': json({ labeled_complete: false, labels: [] }) },
+    ];
+    for (const held of archives) {
+      const files = recording(held);
+      await (await R49Archive.load(files.files)).save();
+      expect(files.calls).toEqual([]);
+    }
+  });
+
   it('removes sensors.json when no sensor is left', async () => {
     const { files, archive } = await start();
     archive.setSensors([]);
@@ -415,7 +467,7 @@ describe('save', () => {
 
     expect(files.calls).toEqual(['write images/a.jpg', 'write images/a.jpg.json']);
     expect(files.map.get('images/a.jpg')).toEqual(OTHER);
-    expect(parsed(files.map.get('images/a.jpg.json'))).toEqual({ labeled_complete: false, labels: [] });
+    expect(parsed(files.map.get('images/a.jpg.json'))).toEqual({});
   });
 
   it('writes no label file after a rejected image write, and the next call writes both', async () => {

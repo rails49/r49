@@ -124,8 +124,10 @@ does. The next call after a rejected `write` or `remove` writes what is still
 unwritten.
 
 `save()` leaves out of the manifest an empty `calibration.points`, and
-`calibration` when it has neither points nor a height. `getManifest()` returns
-both, whether the file holds them or not.
+`calibration` when it has neither points nor a height. It leaves out of a label
+file an empty `labels`, and `labeled_complete` when it is `false`; a label file
+with nothing left in it stays, as `{}`. `getManifest()` and `getImages()` return
+all four, whether the file holds them or not.
 
 ## Licence
 
