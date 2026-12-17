@@ -615,6 +615,123 @@ describe('save', () => {
   });
 });
 
+describe('save refuses what load would refuse', () => {
+  /** An archive with sensors on block S1, a label file and an image to remove. */
+  const start = async () => {
+    const files = recording({
+      'manifest.json': manifest(),
+      'ref.jpg': JPEG,
+      'images/a.jpg': JPEG,
+      'images/a.jpg.json': json({ labels: [car] }),
+      'images/old.jpg': JPEG,
+      'sensors.json': json({
+        sensors: [{ id: 'S1.A', x: 1, y: 2 }, { id: 'S1.B', x: 3, y: 4 }],
+        blocks: [{ name: 'S1' }],
+      }),
+    });
+    return { files, archive: await R49Archive.load(files.files) };
+  };
+
+  const sensorA = { id: 'S1.A', x: 1, y: 2 };
+  const imageA = (archive: R49Archive) => archive.getImages().find(i => i.filename === 'images/a.jpg')!;
+
+  const refusals: { edit: string; rule: string; make: (a: R49Archive) => void; undo: (a: R49Archive) => void }[] = [
+    {
+      edit: 'a block whose sensor is removed',
+      rule: 'manifest/block',
+      make: a => a.getSensors().shift(),
+      undo: a => a.getSensors().unshift(sensorA),
+    },
+    {
+      edit: 'a second sensor with the same id',
+      rule: 'manifest/duplicate-id',
+      make: a => a.getSensors().push(sensorA),
+      undo: a => a.getSensors().pop(),
+    },
+    {
+      edit: 'a block with no sensors left',
+      rule: 'manifest/block',
+      make: a => a.getSensors().splice(0),
+      undo: a => a.getSensors().push(sensorA, { id: 'S1.B', x: 3, y: 4 }),
+    },
+    {
+      edit: 'a sensor at NaN',
+      rule: 'manifest/schema',
+      make: a => { a.getSensors()[0].x = NaN; },
+      undo: a => { a.getSensors()[0].x = 1; },
+    },
+    {
+      edit: 'a malformed label',
+      rule: 'manifest/provenance',
+      make: a => imageA(a).labels.push({ ...car, id: 'c2', provenance: 'guessed' } as never),
+      undo: a => imageA(a).labels.pop(),
+    },
+    {
+      edit: 'labels set to null',
+      rule: 'manifest/schema',
+      make: a => { imageA(a).labels = null as never; },
+      undo: a => { imageA(a).labels = []; },
+    },
+    {
+      edit: 'an unknown scale',
+      rule: 'manifest/schema',
+      make: a => { a.getManifest().layout.scale = 'XX' as never; },
+      undo: a => { a.getManifest().layout.scale = 'HO'; },
+    },
+    {
+      edit: 'a deleted layout',
+      rule: 'manifest/schema',
+      make: a => { delete (a.getManifest() as Record<string, unknown>).layout; },
+      undo: a => { a.getManifest().layout = { scale: 'HO', calibration: { points: [] } }; },
+    },
+    {
+      edit: 'a reference that is not at the root',
+      rule: 'manifest/filename',
+      make: a => { a.getManifest().reference = 'images/a.jpg'; },
+      undo: a => { a.getManifest().reference = 'ref.jpg'; },
+    },
+    {
+      edit: 'another version',
+      rule: 'manifest/version',
+      make: a => { a.getManifest().version = 4 as never; },
+      undo: a => { a.getManifest().version = 5; },
+    },
+  ];
+
+  for (const { edit, rule, make, undo } of refusals) {
+    it(`refuses ${edit} as ${rule} before any write, and writes every change once it is corrected`, async () => {
+      const { files, archive } = await start();
+      await archive.addImage('images/new.jpg', NEW);
+      archive.getImages().find(i => i.filename === 'ref.jpg')!.labeled_complete = true;
+      archive.removeImage('images/old.jpg');
+      make(archive);
+
+      const err = await thrown(() => archive.save());
+
+      expect(err instanceof R49Error).toBe(true);
+      expect((err as R49Error).rule).toBe(rule);
+      expect(files.calls).toEqual([]);
+
+      undo(archive);
+      await archive.save();
+
+      expect(files.map.get('images/new.jpg')).toEqual(NEW);
+      expect(parsed(files.map.get('ref.jpg.json'))).toEqual({ labeled_complete: true });
+      expect(files.map.has('images/old.jpg')).toBe(false);
+      const reread = await R49Archive.load(files.files);
+      expect(reread.getBlocks()).toEqual([{ name: 'S1' }]);
+    });
+  }
+
+  it('removes sensors.json once no sensor and no block is left', async () => {
+    const { files, archive } = await start();
+    archive.getSensors().splice(0);
+    archive.getBlocks().splice(0);
+    await archive.save();
+    expect(files.calls).toEqual(['remove sensors.json']);
+  });
+});
+
 describe('a folder on disk', () => {
   const folder = async () => await mkdtemp(join(tmpdir(), 'r49-folder-'));
 
