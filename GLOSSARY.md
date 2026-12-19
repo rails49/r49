@@ -46,6 +46,9 @@ The archives contributed to `rails49/r49`, which training draws from. See [READM
 The corpus's list of images that no model of the project trains on, `archives/held-out.txt`. See [FORMAT § Corpus rules](FORMAT.md#corpus-rules).
 _Avoid_: test set, held-out set
 
+**Submission**:
+An archive a person sends to the corpus in a pull request: a new archive, or an update of one already there. One pull request can carry more than one. See [CONTRIBUTING § Submitting](CONTRIBUTING.md#submitting).
+
 **Update**:
 A submission with the same id as an archive already in the corpus. It adds images to that archive, changes the labels of images already there, and can remove an image, whose line in the held-out list goes in the same change. An image the submission leaves out stays in the corpus; removing one is deleting its files.
 _Avoid_: resubmission, revision
